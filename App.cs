@@ -175,7 +175,7 @@ class Brisa : Form {
     }
     async void Listen() {
         if(!Voice.Installed && MessageBox.Show(this,
-            "Baixar o Vosk e o modelo em português (cerca de 45 MB) do PyPI e da Alpha Cephei? O áudio fica no computador. Cada pedido reconhecido envia texto e tela ao Codex. Use F9 para desligar.",
+            "Baixar o Whisper local e o modelo multilíngue (cerca de 60 MB) do GitHub e Hugging Face? O áudio fica no computador. Cada pedido reconhecido envia texto e tela ao Codex. Use F9 para desligar.",
             "Configurar voz contínua",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes) {
             continuous.Checked=false; return;
         }
@@ -217,7 +217,11 @@ class Brisa : Form {
     }
     internal async void Heard(string text,bool final) {
         if(playing || IsDisposed) return;
-        if(text=="") { status.Text="Ouvindo • F9 desliga"; return; }
+        if(text=="") {
+            if(final) result.Text="Não entendi. Tente novamente.";
+            if(final || status.Text=="Abrindo microfone…") status.Text="Ouvindo • F9 desliga";
+            return;
+        }
         status.Text="Ouvindo: "+text;
         if(!final && text==queued) return;
         int current=++turn;
@@ -230,7 +234,9 @@ class Brisa : Form {
             result.Text="Tarefa cancelada. Ouvindo o próximo pedido.";
             return;
         }
-        if(text=="encerrar conversa" || text=="desligar microfone") { StopAll(); return; }
+        string command=text.ToLowerInvariant().TrimEnd('!', '.', '?');
+        if(command=="encerrar conversa" || command=="desligar microfone") { StopAll(); return; }
+        status.Text="Ouvindo • F9 desliga";
         queued=text;
         prompt.Text=text;
         result.Text="Reconhecido: "+text+" • F9 cancela";

@@ -77,16 +77,25 @@ class Tests {
                     var boxes=app.Controls.OfType<System.Windows.Forms.TextBox>();
                     boxes.Single(x=>!x.ReadOnly).Text="Teste automático";
                     var button=app.Controls.OfType<System.Windows.Forms.Button>().Single(x=>x.Text=="Iniciar");
-                    for(int trial=0;trial<2;trial++) {
+                    for(int trial=0;trial<3;trial++) {
                         field.Clear();
                         button.PerformClick();
                         for(int i=0;i<50 && app.Visible;i++) await Task.Delay(100);
                         Assert(!app.Visible);
                         target.Activate(); field.Focus();
                         if(trial==1) PostMessage(app.Handle,786,2,0);
+                        if(trial==2) {
+                            app.Heard("troque",false);
+                            app.Heard("novo pedido",true);
+                            for(int i=0;i<50 && !app.Visible;i++) await Task.Delay(50);
+                            Assert(app.Visible && field.Text=="");
+                            for(int i=0;i<80 && app.Visible;i++) await Task.Delay(50);
+                            Assert(!app.Visible);
+                            target.Activate(); field.Focus();
+                        }
                         for(int i=0;i<150 && !app.Visible;i++) await Task.Delay(100);
                         Console.WriteLine("Result: "+boxes.Single(x=>x.ReadOnly).Text+" Field: "+field.Text);
-                        Assert(app.Visible && field.Text==(trial==0?"Olá Brisa!":""));
+                        Assert(app.Visible && field.Text==(trial==0?"Olá Brisa!":trial==1?"":"Novo"));
                     }
                     Console.WriteLine("Auto and cancel verified");
                 }
@@ -99,6 +108,7 @@ class Tests {
     static void ModelFixture() {
         string task=new StreamReader(Console.OpenStandardInput(),System.Text.Encoding.UTF8).ReadToEnd();
         string value=task.Contains("Brisa!")?"":task.Contains("\"action\":\"type\"")?"Brisa!":"Olá ";
+        if(task.Contains("novo pedido")) value=task.Contains("Novo")?"":"Novo";
         var s=new Step { action=value==""?"done":"type",message="Teste",value=value };
         File.WriteAllText("reply.json",Brain.Json(new Automatic { step=s,safe=true }));
     }
@@ -110,20 +120,21 @@ class Tests {
         if(args.Length==1 && args[0]=="--auto") { TestAuto(); return; }
         if(args.Length==1 && args[0]=="--voice") {
             Voice.Install(System.Threading.CancellationToken.None).GetAwaiter().GetResult();
-            using(var voice=new Voice()) {
-                var bytes=File.ReadAllBytes("testdata/abrir.pcm");
-                string heard="";
-                for(int trial=0;trial<2;trial++) {
-                    for(int pos=0;pos<bytes.Length+64000;pos+=3200) {
-                        var chunk=new byte[3200];
-                        if(pos<bytes.Length) Array.Copy(bytes,pos,chunk,0,Math.Min(chunk.Length,bytes.Length-pos));
-                        bool final;
-                        string words=voice.Decode(chunk,out final);
-                        if(final && words!="") { Console.WriteLine(words); heard+=words+"|"; }
-                    }
+            var segment=new Voice.Segment();
+            var bytes=File.ReadAllBytes("testdata/abrir.pcm");
+            int heard=0;
+            for(int trial=0;trial<2;trial++) {
+                for(int pos=0;pos<bytes.Length+64000;pos+=3200) {
+                    var chunk=new byte[3200];
+                    if(pos<bytes.Length) Array.Copy(bytes,pos,chunk,0,Math.Min(chunk.Length,bytes.Length-pos));
+                    var pcm=segment.Feed(chunk);
+                    if(pcm==null) continue;
+                    string words=Voice.Decode(pcm,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+                    Console.WriteLine("Recognized: "+words);
+                    if(words.ToLowerInvariant().Contains("calculadora")) heard++;
                 }
-                Assert(heard.Split('|').Length>=3);
             }
+            Assert(heard==2);
             return;
         }
         TestProtocol();

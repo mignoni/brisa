@@ -8,9 +8,15 @@ Requer Windows 10 ou 11 x64 com .NET Framework 4.8. Para gerar o programa e exec
 - **Confirmar cada ação com F8** mostra cada proposta antes de executá-la.
 - **Automático** executa ações sem F8. Comece com algo simples, como “Abra a Calculadora e calcule 25 vezes 8” ou “No navegador, localize a palavra garantia nesta página”. Use F9 para interromper. Isso não desfaz ações anteriores.
 
-Para usar texto, escreva o pedido e clique em **Iniciar**. Para falar, use **Voz do Codex** e espere aparecer “Ouvindo”. Fale uma frase e faça uma pausa. O áudio do microfone padrão vai para o Codex até a primeira transcrição final, F9 ou o tempo limite de 50 segundos. A captura não fica ativa em segundo plano. Confira a transcrição e use **Iniciar**. Em Automático, o botão **Falar e iniciar** inicia a tarefa após a transcrição, com uma breve contagem para cancelar.
+### Uma sessão para vários pedidos
 
-Marque **Falar respostas** para enviar a mensagem final ou pergunta ao Codex para síntese. Se o Brisa pedir um detalhe no modo Automático, digite ou fale a resposta no mesmo modo. **Nova conversa** limpa o contexto da pergunta. Voz usa a interface experimental Realtime do Codex CLI, sujeita à versão, disponibilidade e limites do plano. **Verificar** testa visão, não o microfone ou a síntese. Se o áudio falhar, use o campo de texto.
+1. Marque **Voz contínua ao iniciar** e clique em **Iniciar** com o campo vazio. Se já houver um pedido no campo, ele também será iniciado. Para usar apenas texto, desmarque a opção.
+2. Na primeira vez, confirme o download de cerca de 60 MB. O Brisa verifica os hashes SHA-256 do [whisper.cpp para Windows x64](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3) e do [modelo Whisper Base Q5](https://huggingface.co/ggerganov/whisper.cpp). Eles ficam em `%LOCALAPPDATA%\Brisa\whisper-183-base`. Não é preciso instalar Python.
+3. Quando aparecer **Ouvindo**, fale um pedido curto, faça uma pausa e confira o que foi entendido. A barra mostra o volume do microfone padrão. Se ela não se mover, verifique a entrada padrão e a permissão para aplicativos da área de trabalho em Configurações do Windows > Privacidade > Microfone.
+4. Para mudar uma tarefa enquanto ela está sendo executada, comece a falar. O início de fala detectado cancela a tarefa e a frase final inicia a próxima. Ações já aplicadas não são desfeitas. No modo automático, não há confirmação antes de executar. Evite conversas paralelas, vídeos e ambientes ruidosos.
+5. Diga **cancelar** para parar a tarefa sem desligar a escuta. Diga **desligar microfone**, clique em **Parar voz** ou pressione **F9** para encerrar. Prefira F9 quando precisar parar imediatamente. A escuta permanece ativa entre pedidos, inclusive durante a análise da tela.
+
+O microfone é processado localmente pelo Whisper. O Codex recebe texto e capturas de tela por tarefa. A conversa não usa o ditado do Windows nem exige acesso à API Realtime. **Falar respostas** usa a voz SAPI padrão do Windows para ler a resposta da IA. A transcrição pausa durante essa leitura para evitar eco. Use F9 para interromper a reprodução. **Nova conversa** limpa o contexto recente. **Verificar** testa a visão do Codex, sem testar o microfone.
 
 O modo automático envia ao Codex a imagem do monitor principal, o pedido e os passos anteriores a cada consulta. Pode combinar foco e digitação, buscar texto, criar uma nota e abrir alguns aplicativos diretamente. O atalho de navegador abre a página do Google. Outros aplicativos dependem da interface visível. A latência varia com a rede, o modelo e o número de consultas.
 
@@ -42,7 +48,7 @@ Para a análise de tela, o Brisa usa codex exec em modo efêmero e somente leitu
 
 Só use em atividades de baixo risco. A IA pode errar posições ou seguir instruções maliciosas visíveis na tela. Confira o alvo, a janela e o efeito de cada ação. A verificação da janela ativa não detecta mudanças dentro da mesma janela. Se a tela mudar, cancele com F9. Evite senhas, pagamentos, terminais, arquivos importantes e ações irreversíveis. Não execute como administrador.
 
-Até 12 ações (25 no Automático) ou 5 minutos por sessão. Clique simples, duplo e direito, rolagem, teclas selecionadas e digitação de uma linha por vez. Sem arrastar, conversa por voz contínua ou operação em segundo plano. Aplicativos elevados, telas protegidas e alguns jogos podem bloquear captura ou entrada. A velocidade depende do Codex e da rede.
+Até 12 ações (25 no Automático) ou 5 minutos por tarefa. Clique simples, duplo e direito, rolagem, teclas selecionadas e digitação de uma linha por vez. Sem arrastar, operação em segundo plano. Aplicativos elevados, telas protegidas e alguns jogos podem bloquear captura ou entrada. A velocidade depende do Codex e da rede.
 
 ## Verificação
 
