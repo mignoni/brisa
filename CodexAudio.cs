@@ -9,18 +9,23 @@ using System.Threading.Tasks;
 // One ephemeral turn per utterance. Only an assistant's structured final reply
 // can produce a transcript. A failed turn never becomes a desktop command.
 static class CodexAudio {
+    [DataContract] class ThreadInfo {
+        [DataMember] public string id {get;set;}
+    }
+    [DataContract] class TurnInfo {
+        [DataMember] public string status {get;set;}
+    }
     [DataContract] class Packet {
         [DataMember] public object id {get;set;}
         [DataMember] public string method {get;set;}
         [DataMember(Name="params")] public Packet body {get;set;}
         [DataMember] public Packet result {get;set;}
-        [DataMember] public Packet thread {get;set;}
+        [DataMember] public ThreadInfo thread {get;set;}
         [DataMember] public string threadId {get;set;}
-        [DataMember] public Packet turn {get;set;}
+        [DataMember] public TurnInfo turn {get;set;}
         [DataMember] public Packet item {get;set;}
         [DataMember] public Packet error {get;set;}
         [DataMember] public string message {get;set;}
-        [DataMember] public string status {get;set;}
         [DataMember] public string type {get;set;}
         [DataMember] public string phase {get;set;}
         [DataMember] public string text {get;set;}

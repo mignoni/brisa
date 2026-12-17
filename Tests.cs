@@ -119,7 +119,7 @@ class Tests {
         Console.WriteLine("{\"id\":1,\"result\":{}}");
         Assert(input.ReadLine().Contains("initialized"));
         Assert(input.ReadLine().Contains("thread"));
-        Console.WriteLine("{\"id\":2,\"result\":{\"thread\":{\"id\":\"fixture\"}}}");
+        Console.WriteLine("{\"id\":2,\"result\":{\"thread\":{\"id\":\"fixture\",\"status\":{\"type\":\"idle\"}}}}");
         Assert(input.ReadLine().Contains("localAudio"));
         byte[] wave=File.ReadAllBytes("voice.wav");
         Assert(System.Text.Encoding.ASCII.GetString(wave,0,4)=="RIFF" && wave.Length>44);
