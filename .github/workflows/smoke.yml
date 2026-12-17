@@ -1,0 +1,28 @@
+name: Test installed release
+on:
+  push:
+    branches: [test/windows-exe]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download and check public EXE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0 --pattern '*.exe'
+          if ((Get-FileHash .\Brisa-0.1.0-win-x64.exe).Hash -ne 'ee0bd1c483d206c64363c0ac4c9f26bd2a777142eb12eb5ab57a4f814678e2f2') { throw 'hash mismatch' }
+      - name: Install Codex CLI
+        run: |
+          npm install -g @openai/codex@latest
+          codex --version
+          Get-ChildItem (npm root -g) -Filter codex.exe -Recurse | Select-Object -ExpandProperty FullName
+      - name: Check Windows UI
+        shell: powershell
+        run: ./smoke.ps1 -Exe .\Brisa-0.1.0-win-x64.exe
