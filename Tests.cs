@@ -137,9 +137,11 @@ class Tests {
                     Assert(!app.Visible && app.bar.Visible && app.bar.TopMost && !app.bar.ShowInTaskbar);
                     Assert(app.bar.Message=="Fala do assistente");
                     field.Clear();
+                    Console.WriteLine("Focus target={0} bar={1} editor={2}",target.Handle,app.bar.Handle,app.Handle);
                     app.Heard("novo pedido",true);
                     for(int n=0;n<150 && !replies.Text.EndsWith("Teste");n++) await Task.Delay(100);
-                    Assert(app.bar.Message=="Teste" && field.Text=="Novo" && !app.Visible && app.bar.Visible);
+                    Console.WriteLine("Floating result: "+app.bar.Message+" field="+field.Text);
+                    Assert(app.bar.Message=="Teste" && field.Text=="Novo" && !app.Visible && app.bar.Visible && app.bar.Opacity==1);
                     Assert(Desktop.GetForegroundWindow()==target.Handle);
                     app.ShowReply("Resposta falada na barra",true);
                     Assert(app.bar.Message=="Resposta falada na barra" && !app.Visible);

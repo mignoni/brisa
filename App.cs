@@ -205,6 +205,7 @@ class Brisa : Form {
         Hide();
         bar.UpdateState(listening!=null,ready,ModeName);
         bar.Display(lastReply);
+        bar.Opacity=1;
         bar.Show();
     }
     void ExpandEditor() {
@@ -226,7 +227,7 @@ class Brisa : Form {
         if(compact && !IsDisposed) bar.Display(text);
     }
     void RestoreBar() {
-        if(compact && !IsDisposed && !bar.Visible) bar.Show();
+        if(compact && !IsDisposed) bar.Opacity=1;
     }
     void StopAll() {
         turn++; queued=null;
@@ -399,7 +400,7 @@ class Brisa : Form {
                 await Task.Delay(auto?950:3000,token);
                 for(int i=1;i<=(auto?25:12);i++) {
                     hint.Opacity=0;
-                    if(compact) bar.Hide();
+                    if(compact) bar.Opacity=0;
                     await Task.Delay(auto?80:280,token);
                     var window=Desktop.GetForegroundWindow();
                     Desktop.Check(window,bounds,token);
@@ -436,7 +437,7 @@ class Brisa : Form {
                         else hint.Present(bounds,"BRISA   /   Automático",step.message,ready?"Ouvindo • F9 desliga":"F9   Parar",step.Pointer?(Point?)Desktop.Target(bounds,step):null);
                         await Task.Delay(240,token);
                         hint.Opacity=0;
-                        if(compact && step.Pointer) bar.Hide();
+                        if(compact && step.Pointer) bar.Opacity=0;
                         await Task.Delay(45,token);
                         await Automatic.Execute(step,bounds,window,token);
                         RestoreBar();
@@ -453,7 +454,7 @@ class Brisa : Form {
                     await Approve(token);
                     if(point) { ShowReply(step.message); result.Clear(); return; }
                     hint.Opacity=0;
-                    if(compact && step.Pointer) bar.Hide();
+                    if(compact && step.Pointer) bar.Opacity=0;
                     await Task.Delay(220,token);
                     await Desktop.Act(step,bounds,window,token);
                     RestoreBar();

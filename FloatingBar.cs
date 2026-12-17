@@ -12,6 +12,11 @@ sealed class FloatingBar : Form {
     Point drag;
     readonly Color mint=Color.FromArgb(110,239,202);
     protected override bool ShowWithoutActivation { get { return true; } }
+    protected override void WndProc(ref Message m) {
+        // MA_NOACTIVATE still delivers button clicks to the bar.
+        if(m.Msg==0x21) { m.Result=new IntPtr(3); return; }
+        base.WndProc(ref m);
+    }
     protected override CreateParams CreateParams {
         get { var p=base.CreateParams; p.ExStyle|=0x08000000|0x80; return p; }
     }
