@@ -1,0 +1,61 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compilar, testar e empacotar
+        shell: pwsh
+        run: |
+          $version = '0.0.0'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Use vX.Y.Z' }
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          }
+          ./build.ps1 -Version $version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brisa-win-x64
+          path: dist/*/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: brisa-win-x64
+          path: package
+      - name: Conferir e publicar no GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "package/${GITHUB_REF_NAME#v}"
+          sha256sum --check SHA256SUMS.txt
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == v0.* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Brisa $GITHUB_REF_NAME · Windows x64" --generate-notes \
+            --notes "Baixe o ZIP para obter o aplicativo, configuração e guias. O EXE avulso requer .NET Framework 4.8. Binários sem assinatura digital. Consulte o README antes de usar." \
+            "${flags[@]}" *.exe *.zip SHA256SUMS.txt

@@ -9,3 +9,5 @@ obj/
 screen.jpg
 reply.json
 auth.json
+dist/
+Version.g.cs
