@@ -52,6 +52,8 @@ class Tests {
     static void TestProtocol() {
         Assert(Voice.Peak(new byte[]{0,128})==100);
         Assert(Voice.StopWord("Cancelar"));
+        Assert(Voice.NormalizeCommand("Abra, calculador.")=="Abra a Calculadora.");
+        Assert(Voice.NormalizeCommand("digite abra calculador")=="digite abra calculador");
         Assert(!Voice.StopWord("abra a calculadora"));
         string json="{\"safe\":true,\"step\":{\"action\":\"open\",\"value\":\"calc\",\"message\":\"Abrir\",\"x\":0,\"y\":0}}";
         Assert(Automatic.Parse(json).action=="open");

@@ -165,7 +165,7 @@ class Brisa : Form {
         if(session!=null) session.Cancel();
     }
     void StartClicked() {
-        if(busy) return;
+        if(busy || queued!=null) return;
         if(!continuous.Checked || ready) {
             if(!String.IsNullOrWhiteSpace(prompt.Text)) Run(false);
             else if(!ready) result.Text="Digite um pedido ou marque Voz contínua.";
@@ -229,6 +229,7 @@ class Brisa : Form {
         if(session!=null) session.Cancel();
         if(!final) return;
         if(Voice.StopWord(text)) {
+            status.Text="Ouvindo • F9 desliga";
             previousRequest=conversation="";
             prompt.Clear();
             result.Text="Tarefa cancelada. Ouvindo o próximo pedido.";
@@ -284,6 +285,7 @@ class Brisa : Form {
     }
     async void Run(bool demo) {
         if(busy) return;
+        int requestTurn=turn;
         string task=prompt.Text.Trim();
         bool readOnly=mode.SelectedIndex==0;
         bool auto=!demo && mode.SelectedIndex==2;
@@ -382,7 +384,10 @@ class Brisa : Form {
         finally {
             Desktop.UnregisterHotKey(handle,1); if(listening==null) Desktop.UnregisterHotKey(handle,2);
             session.Dispose(); session=null; busy=false;
-            if(!IsDisposed) { Show(); Activate(); prompt.Focus(); }
+            if(!IsDisposed) {
+                if(ready && turn==requestTurn && queued==null) prompt.Clear();
+                Show(); Activate(); prompt.Focus();
+            }
         }
     }
 }

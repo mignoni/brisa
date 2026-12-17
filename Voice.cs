@@ -145,8 +145,19 @@ static class Voice {
                 throw new InvalidDataException("O Whisper não conseguiu ler o áudio local.");
             if(p.ExitCode!=0) throw new InvalidDataException("O Whisper não iniciou. Verifique o Microsoft Visual C++ Redistributable x64. Código "+p.ExitCode);
             if(words.StartsWith("[") || words.StartsWith("(") || words.Length>2000) return "";
-            return words;
+            return NormalizeCommand(words);
         }
+    }
+    // Only normalize standalone launch requests, never words inside dictated content.
+    internal static string NormalizeCommand(string words) {
+        var match=System.Text.RegularExpressions.Regex.Match(words,
+            @"^(?:abra|abre|abrir|inicie|iniciar),? +(?>[oa] +)?(calculador|calculadora|bloco de nota|bloco de notas|explorador de arquivo|explorador de arquivos)[.!?]?$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if(!match.Success) return words;
+        var name=match.Groups[1].Value.ToLowerInvariant();
+        if(name.StartsWith("calculador")) return "Abra a Calculadora.";
+        if(name.StartsWith("bloco")) return "Abra o Bloco de Notas.";
+        return "Abra o Explorador de Arquivos.";
     }
     internal static int Peak(byte[] data) {
         int peak=0;
