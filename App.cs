@@ -426,7 +426,7 @@ class Brisa : Form {
                             return;
                         }
                         Notice("Analisando a tela…");
-                        step=await cli.Ask(task,history,image,false,token,true);
+                        step=await Hybrid.Observe(window,bounds,t=>cli.Ask(task,history,image,false,t,true),token);
                         Desktop.Check(window,bounds,token);
                     }
                     token.ThrowIfCancellationRequested();
@@ -462,7 +462,11 @@ class Brisa : Form {
         } catch(OperationCanceledException) {
             if(requestTurn==turn) result.Text="Sessão interrompida ou tempo esgotado. Você pode repetir o pedido.";
         } catch(InvalidDataException ex) { result.Text=ex.Message; }
-        catch(Exception ex) { result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
+        catch(Exception ex) {
+#if TESTS
+            Console.WriteLine(ex);
+#endif
+            result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
         finally {
             if(listening==null) Desktop.UnregisterHotKey(handle,2);
             session.Dispose(); session=null; busy=false;

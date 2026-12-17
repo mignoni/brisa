@@ -137,7 +137,7 @@ class Tests {
                             target.Activate(); field.Focus();
                         }
                         for(int i=0;i<150 && !app.Visible;i++) await Task.Delay(100);
-                        Console.WriteLine("Result: "+replies.Text+" Field: "+field.Text);
+                        Console.WriteLine("Result: "+String.Join(" / ",boxes.Select(b=>b.Text))+" Field: "+field.Text);
                         Assert(replies.Text.Contains("Teste"));
                         Assert(app.Visible && field.Text==(trial==0?"Olá Brisa!":trial==1?"":"Novo"));
                     }
@@ -272,6 +272,8 @@ class Tests {
             Assert(Hybrid.Shortcut("abra a calculadora e some 3 e 4")==null);
             Assert(Hybrid.Shortcut("abra cmd")==null);
             Assert(Hybrid.Shortcut("Crie uma nota com o texto Olá, Brisa!").value=="Olá, Brisa!");
+            Assert(Hybrid.SceneChanged(new byte[4],new byte[]{100,100,0,0}));
+            Assert(!Hybrid.SceneChanged(new byte[8],new byte[]{0,0,0,0,0,0,0,100}));
             int frames=0;
             var token=System.Threading.CancellationToken.None;
             var same=new byte[]{1};

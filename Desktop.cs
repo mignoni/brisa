@@ -43,6 +43,34 @@ static class Desktop {
     static void Combo(int mod,int code) {
         Send(Key(mod,false),Key(code,false),Key(code,true),Key(mod,true));
     }
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr window,IntPtr dc);
+    [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr dest,int dx,int dy,int dw,int dh,
+        IntPtr source,int sx,int sy,int sw,int sh,uint op);
+
+    // Downsample directly from the desktop DC. Never encode or persist these previews.
+    internal static byte[] Preview(Rectangle bounds) {
+        const int w=80,h=45;
+        using(var map=new Bitmap(w,h)) {
+            using(var g=Graphics.FromImage(map)) {
+                IntPtr dest=g.GetHdc();
+                try {
+                    IntPtr source=GetDC(IntPtr.Zero);
+                    if(source==IntPtr.Zero) return null;
+                    try {
+                        if(!StretchBlt(dest,0,0,w,h,source,bounds.X,bounds.Y,bounds.Width,bounds.Height,0x00CC0020))
+                            return null;
+                    } finally { ReleaseDC(IntPtr.Zero,source); }
+                } finally { g.ReleaseHdc(dest); }
+            }
+            var gray=new byte[w*h];
+            for(int y=0;y<h;y++) for(int x=0;x<w;x++) {
+                var c=map.GetPixel(x,y);
+                gray[y*w+x]=(byte)((c.R+2*c.G+c.B)/4);
+            }
+            return gray;
+        }
+    }
     public static byte[] Capture(Rectangle bounds) {
         using(var screen=new Bitmap(bounds.Width,bounds.Height))
         using(var g=Graphics.FromImage(screen))

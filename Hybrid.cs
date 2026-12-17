@@ -38,10 +38,15 @@ static class Hybrid {
         if(!provider.Wait(0)) return fallback;
         var work=Task.Run(()=>{
             try { return read(); }
-            catch(Exception) { return fallback; }
+            catch(Exception error) {
+#if TESTS
+                Console.WriteLine(error);
+#endif
+                return fallback;
+            }
             finally { provider.Release(); }
         });
-        await Task.WhenAny(work,Task.Delay(450,token));
+        await Task.WhenAny(work,Task.Delay(1800,token));
         token.ThrowIfCancellationRequested();
         return work.IsCompleted?await work:fallback;
     }
@@ -89,6 +94,40 @@ static class Hybrid {
             if(n<13) await Task.Delay(80,token);
         }
         return null;
+    }
+
+    internal static bool SceneChanged(byte[] a,byte[] b) {
+        if(a==null || b==null) return false;
+        int count=0;
+        for(int i=0;i<a.Length;i++)
+            if(Math.Abs(a[i]-b[i])>36 && ++count>a.Length/5) return true;
+        return false;
+    }
+
+    // Continue sampling during inference. Never act on a stale layout, even if focus returns.
+    internal static async Task<Step> Observe(IntPtr window,Rectangle bounds,
+        Func<CancellationToken,Task<Step>> ask,CancellationToken token) {
+        using(var linked=CancellationTokenSource.CreateLinkedTokenSource(token)) {
+            var baseline=await Task.Run(()=>Desktop.Preview(bounds),token);
+            Desktop.Check(window,bounds,token);
+            var pending=ask(linked.Token);
+            try {
+                while(!pending.IsCompleted) {
+                    await Task.WhenAny(pending,Task.Delay(250,token));
+                    Desktop.Check(window,bounds,token);
+                    if(pending.IsCompleted) break;
+                    var current=await Task.Run(()=>Desktop.Preview(bounds),token);
+                    if(SceneChanged(baseline,current))
+                        throw new InvalidDataException("A tela mudou durante a análise. Repita o pedido na nova tela.");
+                }
+                return await pending;
+            } finally {
+                if(!pending.IsCompleted) {
+                    linked.Cancel();
+                    try { await pending; } catch(Exception) { /* Preserve the original interruption. */ }
+                }
+            }
+        }
     }
 
     // Compare the intended click area again after remote inference.
