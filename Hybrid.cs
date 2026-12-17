@@ -41,6 +41,8 @@ static class Hybrid {
             catch(Exception error) {
 #if TESTS
                 Console.WriteLine(error);
+#else
+                System.Diagnostics.Debug.WriteLine(error.GetType().Name);
 #endif
                 return fallback;
             }
@@ -111,6 +113,7 @@ static class Hybrid {
             var baseline=await Task.Run(()=>Desktop.Preview(bounds),token);
             Desktop.Check(window,bounds,token);
             var pending=ask(linked.Token);
+            Exception interruption;
             try {
                 while(!pending.IsCompleted) {
                     await Task.WhenAny(pending,Task.Delay(250,token));
@@ -121,12 +124,13 @@ static class Hybrid {
                         throw new InvalidDataException("A tela mudou durante a análise. Repita o pedido na nova tela.");
                 }
                 return await pending;
-            } finally {
-                if(!pending.IsCompleted) {
-                    linked.Cancel();
-                    try { await pending; } catch(Exception) { /* Preserve the original interruption. */ }
-                }
+            } catch(Exception ex) {
+                if(pending.IsCompleted) throw;
+                interruption=ex;
             }
+            linked.Cancel();
+            try { await pending; } catch(Exception) { /* Preserve the original interruption. */ }
+            throw interruption;
         }
     }
 
