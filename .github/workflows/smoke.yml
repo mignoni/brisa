@@ -25,4 +25,12 @@ jobs:
           Get-ChildItem (npm root -g) -Filter codex.exe -Recurse | Select-Object -ExpandProperty FullName
       - name: Check Windows UI
         shell: powershell
-        run: ./smoke.ps1 -Exe .\Brisa-0.1.0-win-x64.exe
+        run: |
+          ./smoke.ps1 -Exe .\Brisa-0.1.0-win-x64.exe -Expected "Codex CLI n"
+      - name: Check fixed Windows UI
+        if: always()
+        shell: powershell
+        run: |
+          ./compilar.cmd
+          if ($LASTEXITCODE) { exit 1 }
+          ./smoke.ps1 -Exe .\Brisa.exe -Expected "Entre com o ChatGPT"

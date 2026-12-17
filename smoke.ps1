@@ -1,4 +1,4 @@
-param([string]$Exe)
+param([string]$Exe,[string]$Expected)
 $ErrorActionPreference='Stop'
 Add-Type @'
 using System;
@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 public class UI {
  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,int msg,int w,int l);
- [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string cls,string text);
+ [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,IntPtr cls,IntPtr text);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int msg,int len,StringBuilder b);
 }
 '@
 function Read-Controls($window) {
     $h=[IntPtr]::Zero
-    while (($h=[UI]::FindWindowEx($window,$h,$null,$null)) -ne [IntPtr]::Zero) {
+    while (($h=[UI]::FindWindowEx($window,$h,[IntPtr]::Zero,[IntPtr]::Zero)) -ne [IntPtr]::Zero) {
         $b=New-Object System.Text.StringBuilder 1024
         [void][UI]::SendMessage($h,13,1024,$b)
         [pscustomobject]@{ Handle=$h; Text=$b.ToString() }
@@ -43,6 +43,7 @@ try {
     [void][UI]::PostMessage($button,245,0,0)
     Start-Sleep 4
     Read-Controls $w | Format-List
+    if (!(Read-Controls $w | Where-Object { $_.Text -like "*$Expected*" })) { throw "Expected: $Expected" }
     if ($p.HasExited) { throw 'unexpected exit' }
 } finally {
     if (!$p.HasExited) { $p.Kill() }

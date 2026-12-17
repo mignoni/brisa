@@ -89,18 +89,57 @@ class Codex {
             if(Path.IsPathRooted(exe) && File.Exists(exe) && exe.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) return;
             throw new InvalidDataException("Confira BRISA_CODEX_EXE. Use o caminho completo do codex.exe.");
         }
+        string paths=Environment.GetEnvironmentVariable("PATH")??"";
+        paths+=Path.PathSeparator+Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"npm");
+        paths+=Path.PathSeparator+Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".local","bin");
+        exe=FindCli(paths);
+        if(exe!=null) return;
+        exe=FindDesktop();
+        if(exe==null)
+            throw new InvalidDataException("Não encontrei o Codex CLI. Se usa o aplicativo Codex, abra-o e tente de novo. Com Node.js instalado, outra opção é executar npm install -g @openai/codex@latest no PowerShell e reiniciar o Brisa.");
+    }
+    internal static string FindCli(string paths) {
         string npm=@"node_modules\@openai\codex";
-        string vendor=@"vendor\x86_64-pc-windows-msvc\codex\codex.exe";
-        foreach(string raw in (Environment.GetEnvironmentVariable("PATH")??"").Split(Path.PathSeparator)) {
+        string platform=@"node_modules\@openai\codex-win32-x64";
+        foreach(string raw in paths.Split(Path.PathSeparator)) {
             string dir=raw.Trim().Trim('"');
             if(!Path.IsPathRooted(dir)) continue;
-            foreach(string name in new[]{"codex.exe",Path.Combine(npm,@"node_modules\@openai\codex-win32-x64",vendor),
-                Path.Combine(@"node_modules\@openai\codex-win32-x64",vendor),Path.Combine(npm,vendor)}) {
-                exe=Path.Combine(dir,name);
-                if(File.Exists(exe)) return;
-            }
+            string direct=Path.Combine(dir,"codex.exe");
+            if(File.Exists(direct)) return direct;
+            foreach(string root in new[]{Path.Combine(npm,platform),platform,npm})
+                foreach(string sub in new[]{"bin","codex"}) {
+                    string file=Path.Combine(dir,root,@"vendor\x86_64-pc-windows-msvc",sub,"codex.exe");
+                    if(File.Exists(file)) return file;
+                }
         }
-        throw new InvalidDataException("Codex CLI não encontrado. Instale @openai/codex, reinicie o Brisa ou configure BRISA_CODEX_EXE. Veja o LEIA-ME.");
+        return null;
+    }
+    internal static string DesktopCli(string root) {
+        if(String.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root)) return null;
+        foreach(string relative in new[]{@"app\resources\codex.exe",@"resources\codex.exe",@"app\resources\bin\codex.exe"}) {
+            string file=Path.Combine(root,relative);
+            if(File.Exists(file)) return file;
+        }
+        return null;
+    }
+    static string FindDesktop() {
+        var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var installed=DesktopCli(Path.Combine(local,"Programs","Codex"));
+        if(installed!=null) return installed;
+        // Resolve the current user's Store installation, including versioned WindowsApps directories.
+        var ps=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
+        if(!File.Exists(ps)) return null;
+        var info=new ProcessStartInfo(ps,"-NoProfile -NonInteractive -Command \"[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-AppxPackage -Name OpenAI.Codex).InstallLocation\"") {
+            CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true,StandardOutputEncoding=Utf8
+        };
+        try {
+            using(var proc=Process.Start(info)) {
+                var output=proc.StandardOutput.ReadToEndAsync();
+                if(!proc.WaitForExit(6000)) { proc.Kill(); return null; }
+                if(proc.ExitCode==0) return DesktopCli(output.GetAwaiter().GetResult().Trim());
+            }
+        } catch(System.ComponentModel.Win32Exception) {} catch(InvalidOperationException) {}
+        return null;
     }
     ProcessStartInfo StartInfo(string args,string folder) {
         var info=new ProcessStartInfo(exe,args) { WorkingDirectory=folder, UseShellExecute=false,

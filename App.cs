@@ -144,7 +144,8 @@ class Brisa : Form {
         busy=true;
         session=new CancellationTokenSource(TimeSpan.FromMinutes(3));
         try {
-            var cli=new Codex();
+            result.Text="Localizando o Codex…";
+            var cli=await Task.Run(()=>new Codex());
             if(login) {
                 result.Text="Conclua o login no navegador. Se ele não abrir, use codex login no PowerShell e depois clique em Verificar.";
                 await cli.Login(session.Token);
@@ -174,7 +175,7 @@ class Brisa : Form {
             Codex cli=null;
             if(!demo) {
                 result.Text="Verificando o login do ChatGPT…";
-                cli=new Codex();
+                cli=await Task.Run(()=>new Codex());
                 await cli.Verify(token);
                 token.ThrowIfCancellationRequested();
             }
