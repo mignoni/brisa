@@ -25,7 +25,7 @@ sealed class FloatingBar : Form {
         Controls.Add(b);
         return b;
     }
-    internal FloatingBar(Action startStop,Action open,Action quit) {
+    internal FloatingBar(Action startStop,Action open) {
         Text="Brisa";
         FormBorderStyle=FormBorderStyle.None;
         StartPosition=FormStartPosition.Manual;
@@ -40,18 +40,12 @@ sealed class FloatingBar : Form {
         state.TextAlign=ContentAlignment.MiddleLeft;
         state.Font=new Font(Font,FontStyle.Bold);
         state.AutoEllipsis=true; state.UseMnemonic=false;
-        body.UseMnemonic=false; body.AutoEllipsis=true;
+        body.Visible=false; body.UseMnemonic=false; body.AutoEllipsis=true;
         body.ForeColor=Color.FromArgb(235,239,255);
         Controls.Add(state); Controls.Add(body);
         toggle=AddButton("Iniciar",235,97,startStop);
         AddButton("Abrir",340,76,open);
-        var exit=AddButton("×",424,36,quit);
-        FormClosing+=(sender,e)=>{
-            if(e.CloseReason==CloseReason.UserClosing) {
-                e.Cancel=true;
-                BeginInvoke(quit);
-            }
-        };
+        var exit=AddButton("×",424,36,Close);
         exit.AccessibleName="Encerrar o Brisa";
         exit.BackColor=BackColor;
         foreach(Control c in new Control[]{this,state,body}) {
@@ -103,7 +97,7 @@ sealed class FloatingBar : Form {
         int h=String.IsNullOrWhiteSpace(text)?0:Math.Min(Px(112),
             TextRenderer.MeasureText(text,Font,new Size(w,0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+Px(4));
         body.SetBounds(Px(20),Px(54),w,h);
-        body.Text=text;
+        body.Text=text; body.Visible=h>0;
         int height=Px(54)+(h==0?0:h+Px(12));
         if(Height!=height) {
             bool above=Top+Height/2<area.Top+area.Height/2;

@@ -79,11 +79,10 @@ class Brisa : Form {
         Application.SetCompatibleTextRenderingDefault(false);
 
         using(var app=new Brisa()) {
-            app.FormClosed+=delegate { Application.ExitThread(); };
             // Create the hotkey/WebView2 host without showing the full editor.
             var handle=app.Handle;
-            app.CollapseToBar();
-            Application.Run();
+            app.compact=true;
+            Application.Run(app.bar);
         }
     }
     T Put<T>(T control,int x,int y,int width,int height,string text) where T:Control {
@@ -166,7 +165,8 @@ class Brisa : Form {
         Scale(new SizeF(scale,scale));
         Font=new Font("Segoe UI",15*scale,GraphicsUnit.Pixel);
         Controls[0].Font=new Font("Segoe UI",30*scale,FontStyle.Bold,GraphicsUnit.Pixel);
-        bar=new FloatingBar(ToggleVoice,ExpandEditor,Close);
+        bar=new FloatingBar(ToggleVoice,ExpandEditor);
+        bar.FormClosing+=delegate { compact=false; StopAll(); };
         Disposed+=delegate { bar.Dispose(); };
         FormClosing+=delegate { compact=false; StopAll(); };
     }

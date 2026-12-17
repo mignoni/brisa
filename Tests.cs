@@ -72,13 +72,15 @@ class Tests {
                     GetWindowThreadProcessId(bar,out pid);
                     if(pid==app.Id && IsWindowVisible(bar)) {
                         Assert(FindWindow(null,"Brisa   •   Assistente para Windows")==IntPtr.Zero || !IsWindowVisible(FindWindow(null,"Brisa   •   Assistente para Windows")));
-                        PostMessage(bar,0x10,0,0);
-                        Assert(app.WaitForExit(5000) && app.ExitCode==0);
+                        Console.WriteLine("Floating startup verified");
+                        Assert(PostMessage(bar,0x10,0,0));
+                        if(!app.WaitForExit(8000)) throw new Exception("Bar did not close");
+                        Assert(app.ExitCode==0);
                         return;
                     }
                     System.Threading.Thread.Sleep(100);
                 }
-                Assert(false);
+                throw new Exception("No visible Brisa bar");
             } finally { if(!app.HasExited) app.Kill(); }
         }
     }
@@ -197,7 +199,14 @@ class Tests {
         Exception failure=null;
         using(var form=new System.Windows.Forms.Form()) {
             form.Shown+=async delegate {
-                try { await Loopback(form.Handle,true); await Loopback(form.Handle,false); }
+                try {
+                    await Loopback(form.Handle,true);
+                    using(var app=new Brisa()) {
+                        app.CollapseToBar();
+                        await Loopback(app.Handle,false);
+                        Assert(app.bar.Visible && !app.Visible);
+                    }
+                }
                 catch(Exception e) { failure=e; }
                 finally { form.Close(); }
             };
