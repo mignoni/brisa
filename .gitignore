@@ -1,0 +1,11 @@
+*.exe
+*.pdb
+*.zip
+*.log
+.env*
+.vs/
+bin/
+obj/
+screen.jpg
+reply.json
+auth.json
