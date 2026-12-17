@@ -57,61 +57,8 @@ jobs:
           unzip -t *.zip
           unzip -p *.zip Brisa.exe | cmp - Brisa-*.exe
 
-  test-signature:
-    needs: verify
-    if: github.ref_type != 'tag'
-    runs-on: windows-2022
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            .github/signing
-            scripts
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: brisa-win-x64
-          path: package
-      - name: Conferir a criação de certificado com GitHub simulado
-        run: ./.github/signing/TestSetup.ps1
-      - name: Testar Authenticode com chave descartável sem publicar
-        shell: pwsh
-        run: ./.github/signing/Sign.ps1 -Directory package/0.0.0 -Version 0.0.0 -TestOnly
-
-  sign:
-    needs: verify
-    if: github.event_name == 'push' && github.ref_type == 'tag'
-    environment: brisa-signing
-    runs-on: windows-2022
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/signing
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: brisa-win-x64
-          path: package
-      - name: Assinar e conferir o EXE e reconstruir o ZIP
-        shell: pwsh
-        env:
-          BRISA_SIGN_PFX: ${{ secrets.BRISA_SIGN_PFX }}
-          BRISA_SIGN_PASSWORD: ${{ secrets.BRISA_SIGN_PASSWORD }}
-        run: |
-          $version = $env:GITHUB_REF_NAME.Substring(1)
-          ./.github/signing/Sign.ps1 -Directory "package/$version" -Version $version
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: brisa-signed
-          path: |
-            package/*/*
-          if-no-files-found: error
-          retention-days: 1
-
   release:
-    needs: sign
+    needs: verify
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -120,7 +67,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: brisa-signed
+          name: brisa-win-x64
           path: package
       - name: Conferir e publicar no GitHub Releases
         env:
@@ -129,12 +76,9 @@ jobs:
           set -euo pipefail
           cd "package/${GITHUB_REF_NAME#v}"
           sha256sum --check SHA256SUMS.txt
-          test -s Brisa-CodeSigning.cer
-          unzip -t *.zip
-          unzip -p *.zip Brisa.exe | cmp - Brisa-*.exe
           flags=()
           if [[ "$GITHUB_REF_NAME" == v0.* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Brisa $GITHUB_REF_NAME · Windows x64" --generate-notes \
-            --notes "Baixe o ZIP para obter o aplicativo, configuração e guias. O EXE avulso requer .NET Framework 4.8. Assinatura Authenticode autoassinada. Confira a impressão digital antes de confiar no certificado público. Consulte o README antes de usar." \
-            "${flags[@]}" *.exe *.zip Brisa-CodeSigning.cer SHA256SUMS.txt
+            --notes "Baixe o ZIP para obter o aplicativo, configuração e guias. O EXE avulso requer .NET Framework 4.8. Binários sem assinatura digital. Consulte o README antes de usar." \
+            "${flags[@]}" *.exe *.zip SHA256SUMS.txt

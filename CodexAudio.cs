@@ -92,7 +92,7 @@ static class CodexAudio {
     }
     static async Task<string> Stream(Process server,Attempt attempt,Action<Func<string,Task>> output,Action<string> transcript,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
         var writer=new StreamWriter(server.StandardInput.BaseStream,new UTF8Encoding(false)) {AutoFlush=true};
-        var init=await Call(server,attempt,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.6.0\"},\"capabilities\":{\"experimentalApi\":true}",token);
+        var init=await Call(server,attempt,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.6.2\"},\"capabilities\":{\"experimentalApi\":true}",token);
         await writer.WriteLineAsync("{\"method\":\"initialized\",\"params\":{}}");
         var version=Regex.Match(init.userAgent??"",@"/(\d{1,4}\.\d{1,4}\.\d{1,4})\b");
         if(version.Success) attempt.cli=" • CLI "+version.Groups[1].Value;

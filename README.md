@@ -54,10 +54,10 @@ O modo automático envia ao Codex a imagem do monitor principal, o pedido e os p
 3. Extraia o ZIP em uma pasta sua. Abra `Brisa.exe` como usuário comum. Também há um EXE avulso com a versão no nome.
 4. Use **Abrir** para conferir as preferências de voz antes de clicar em **Iniciar**. O modo automático executa ações sem pedir confirmação.
 
-A versão 0.6.0 e as anteriores não têm assinatura digital. O novo fluxo de releases exige Authenticode com certificado autoassinado. Veja o [guia de configuração, instalação e remoção](ASSINATURA.md). Confira a origem do download e compare o SHA-256 com o valor correspondente em `SHA256SUMS.txt` da mesma release. Exemplo no PowerShell, dentro da pasta de downloads:
+A partir da versão 0.6.2, os binários são publicados sem assinatura digital. Não é preciso instalar um certificado. Confira a origem do download e compare o SHA-256 com o valor correspondente em `SHA256SUMS.txt` da mesma release. Exemplo no PowerShell, dentro da pasta de downloads:
 
 ```powershell
-Get-FileHash .\Brisa-0.6.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Brisa-0.6.2-win-x64.zip -Algorithm SHA256
 ```
 
 O hash verifica a integridade do arquivo. Ele não identifica o autor do software. Não desative as proteções do Windows para executar o Brisa.
@@ -116,7 +116,7 @@ cd brisa
 .\Brisa.exe
 ```
 
-A primeira compilação baixa o SDK Microsoft.Web.WebView2 1.0.2903.40 do NuGet e confere o SHA-256 antes da extração. O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.6.0`. Os arquivos ficam em `dist\0.6.0\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
+A primeira compilação baixa o SDK Microsoft.Web.WebView2 1.0.2903.40 do NuGet e confere o SHA-256 antes da extração. O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.6.2`. Os arquivos ficam em `dist\0.6.2\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
 
 | Arquivo | Responsabilidade |
 | --- | --- |
@@ -136,16 +136,16 @@ O teste `Tests.exe --voice` usa dois pares WebRTC locais, áudio sintético e ev
 
 O [workflow Windows x64](.github/workflows/windows.yml) usa o mesmo script de compilação local. Pull requests para `main`, pushes nessa branch e execuções manuais geram artefatos de teste por 14 dias. Compilações sem tag usam `0.0.0` e não publicam releases.
 
-Depois de [configurar a chave de assinatura](ASSINATURA.md), revisar o commit, confirmar a compilação e testar o aplicativo, um mantenedor pode publicar uma nova versão com uma tag inédita. Exemplo:
+Após revisar o commit, confirmar a compilação e testar o aplicativo, um mantenedor pode publicar uma nova versão com uma tag inédita. Exemplo:
 
 ```powershell
 git switch main
 git pull --ff-only
-git tag -a v0.6.1 -m "Brisa 0.6.1"
-git push origin v0.6.1
+git tag -a v0.6.2 -m "Brisa 0.6.2"
+git push origin v0.6.2
 ```
 
-O push de uma tag `vX.Y.Z` dispara a compilação no Windows. Se os testes e a verificação da versão passarem, um segundo job confere os hashes e compara o EXE com a cópia dentro do ZIP. Um job isolado no ambiente `brisa-signing` assina e valida o EXE, recria o ZIP e recalcula os hashes. Só depois da conferência do ZIP assinado o job de publicação envia o EXE, ZIP, certificado público e hashes ao GitHub Releases. Apenas o job de publicação recebe permissão de escrita. Tags `v0.*` geram pré-lançamentos. A partir de `v1.0.0`, as releases são estáveis. Para corrigir uma versão publicada, crie outra tag em vez de substituir os arquivos.
+O push de uma tag `vX.Y.Z` dispara a compilação no Windows. Se os testes e a verificação da versão passarem, um segundo job confere os hashes e compara o EXE com a cópia dentro do ZIP. Um terceiro job publica os arquivos verificados no GitHub Releases. Apenas o job de publicação recebe permissão de escrita. Tags `v0.*` geram pré-lançamentos. A partir de `v1.0.0`, as releases são estáveis. Para corrigir uma versão publicada, crie outra tag em vez de substituir os arquivos.
 
 ## Contribuições e licença
 
