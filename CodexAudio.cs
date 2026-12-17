@@ -54,7 +54,7 @@ static class CodexAudio {
             if(Convert.ToString(packet.id)==id.ToString()) return packet.result;
         }
     }
-    static async Task<string> Stream(Process server,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
+    static async Task<string> Stream(Process server,Action<Func<string,Task>> output,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
         var writer=new StreamWriter(server.StandardInput.BaseStream,new UTF8Encoding(false)) {AutoFlush=true};
         await Call(server,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.4.0\"},\"capabilities\":{\"experimentalApi\":true}",token);
         await writer.WriteLineAsync("{\"method\":\"initialized\",\"params\":{}}");
@@ -64,8 +64,10 @@ static class CodexAudio {
         // SDP may arrive before the RPC acknowledgement.
         await writer.WriteLineAsync("{\"id\":3,\"method\":\"thread/realtime/start\",\"params\":{\"threadId\":"+Brain.Json(thread)+
             ",\"version\":\"v1\",\"outputModality\":\"audio\",\"includeStartupContext\":false,\"clientManagedHandoffs\":true,"+
-            "\"prompt\":\"Escute em português brasileiro. Não execute tarefas, não delegue e não use ferramentas.\","+
+            "\"prompt\":\"Escute em português brasileiro. Não use ferramentas nem delegue. Aguarde em silêncio. Só fale ao receber uma resposta do aplicativo para ler em voz alta.\","+
             "\"transport\":{\"type\":\"webrtc\",\"sdp\":"+Brain.Json(offer)+"}}}");
+        int sequence=3;
+        if(output!=null) output(text=>writer.WriteLineAsync("{\"id\":"+(++sequence)+",\"method\":\"thread/realtime/appendSpeech\",\"params\":{\"threadId\":"+Brain.Json(thread)+",\"text\":"+Brain.Json(text)+"}}"));
         bool negotiated=false;
         while(true) {
             var p=await Next(server,token);
@@ -85,7 +87,7 @@ static class CodexAudio {
             heard(b.text.Trim(),true);
         }
     }
-    internal static async Task<string> Connect(Codex cli,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
+    internal static async Task<string> Connect(Codex cli,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token,Action<Func<string,Task>> output=null) {
         var info=cli.StartInfo("app-server --disable shell_tool --disable apps --disable hooks -c web_search=disabled -c forced_login_method=chatgpt -c sandbox_mode=read-only -c approval_policy=never",Path.GetTempPath());
         token.ThrowIfCancellationRequested();
         using(var server=Process.Start(info)) {
@@ -95,25 +97,25 @@ static class CodexAudio {
             using(token.Register(kill)) {
                 try {
                     server.BeginErrorReadLine();
-                    return await Stream(server,offer,answer,heard,token);
+                    return await Stream(server,output,offer,answer,heard,token);
                 } finally { kill(); }
             }
         }
     }
-    internal static async Task<string> Run(Codex cli,IntPtr handle,Action<int> level,Action<string,bool> heard,Func<bool> muted,CancellationToken token) {
-        bool test=heard==null, mutedNow=false;
+    internal static async Task<string> Run(Codex cli,IntPtr handle,Action<int> level,Action<string,bool> heard,Func<bool> speak,Action<Func<string,Task>> output,CancellationToken token) {
+        bool test=heard==null, audible=false;
         using(var life=CancellationTokenSource.CreateLinkedTokenSource(token))
         using(var media=new WebAudio()) {
             life.CancelAfter(TimeSpan.FromSeconds(45));
             try {
-                string offer=await media.Open(handle,test,peak=>{
-                    if(test || life.IsCancellationRequested) return;
-                    life.CancelAfter(Timeout.Infinite);
-                    if(mutedNow!=muted()) { mutedNow=muted(); media.Send(mutedNow?"mute":"listen"); }
+                string offer=await media.Open(handle,false,peak=>{
+                    if(life.IsCancellationRequested) return;
+                    if(!test) life.CancelAfter(Timeout.Infinite);
+                    if(!test && audible!=speak()) { audible=speak(); media.Send(audible?"sound":"silent"); }
                     level(peak);
                 },life.Token);
                 await Task.Yield();
-                var session=Connect(cli,offer,s=>media.Send("answer:"+s),heard,life.Token);
+                var session=Connect(cli,offer,s=>media.Send("answer:"+s),heard,life.Token,output);
                 if(await Task.WhenAny(session,media.Failure.Task)==media.Failure.Task) {
                     life.Cancel();
                     try { await session; } catch(Exception) {}

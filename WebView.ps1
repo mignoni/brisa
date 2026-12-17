@@ -1,3 +1,4 @@
+$ProgressPreference = 'SilentlyContinue'
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force obj | Out-Null

@@ -24,8 +24,11 @@ sealed class WebAudio : IDisposable {
     internal Task Loopback(TaskCompletionSource<bool> received) {
         web.WebMessageReceived+=(s,e)=>{ if(e.TryGetWebMessageAsString()=="received") received.TrySetResult(true); };
         return web.ExecuteScriptAsync(@"(async()=>{
+            send('peer-start:'+context.state);
             const peer=window.peer=new RTCPeerConnection();
+            peer.onconnectionstatechange=()=>send('peer:'+peer.connectionState);
             peer.ontrack=e=>{
+                send('peer-track');
                 const meter=context.createAnalyser();
                 context.createMediaStreamSource(e.streams[0]).connect(meter);
                 const samples=new Float32Array(meter.fftSize);
@@ -41,7 +44,7 @@ sealed class WebAudio : IDisposable {
             await peer.setLocalDescription(await peer.createAnswer());
             while(peer.iceGatheringState!=='complete') await new Promise(r=>setTimeout(r,50));
             await pc.setRemoteDescription(peer.localDescription);
-        })()");
+        })().catch(e=>send(String(e)))");
     }
 #endif
     CoreWebView2Controller controller;
@@ -95,6 +98,10 @@ sealed class WebAudio : IDisposable {
             else if(m=="mic") Fail("Microfone indisponível. Confira a entrada e a permissão para aplicativos da área de trabalho no Windows.");
             else if(m=="failed") Fail("Falha no WebRTC. Verifique a rede, o firewall e o WebView2.");
         };
+#if TESTS
+        web.NavigationCompleted+=(s,e)=>Console.WriteLine("Navigation: "+e.WebErrorStatus);
+        web.WebMessageReceived+=(s,e)=>Console.WriteLine("RTC: "+e.TryGetWebMessageAsString().Split('\r')[0]);
+#endif
         web.Navigate(Page);
         using(token.Register(()=>offer.TrySetCanceled())) {
             await Task.WhenAny(offer.Task,Failure.Task);

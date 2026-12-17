@@ -17,17 +17,19 @@ O programa é independente e não é um produto oficial da OpenAI.
 
 ### Uma sessão para vários pedidos
 
-**Recurso experimental.** O Brisa usa o Codex CLI autenticado com o ChatGPT para transcrever frases via `app-server` e `localAudio`. A disponibilidade depende do CLI, da conta e do modelo. Não há download de modelo local ou transcrição alternativa. Se o áudio falhar, use texto. O app não acessa tokens da sessão nem pede uma chave de API.
+**Recurso experimental.** O Brisa usa o Codex CLI autenticado com o ChatGPT para negociar uma chamada de áudio Realtime via WebRTC (`thread/realtime/start`). É preciso que o CLI e a conta tenham acesso ao Realtime do Codex. O login por si só não garante acesso. Não há download de modelo local ou transcrição alternativa. Se o áudio falhar, use texto. O app não acessa tokens da sessão nem pede uma chave de API.
 
 1. Marque **Voz contínua ao iniciar** e clique em **Iniciar** com o campo vazio. Se já houver um pedido no campo, ele também será iniciado. Para usar apenas texto, desmarque a opção.
-2. Para conferir a compatibilidade antes de usar o microfone, clique em **Testar voz** com a escuta desligada. O Brisa envia ao Codex uma frase sintética sobre a calculadora, sem controlar o computador. Essa consulta consome uso do plano. O teste de visão (**Verificar**) é separado.
+2. **Testar voz** abre o microfone e envia áudio ao Codex. Aguarde **Ouvindo**, fale uma frase e confira a transcrição. O teste encerra após a primeira frase reconhecida ou em 45 segundos de tentativa de conexão e escuta. Ele não captura a tela nem executa comandos. Use F9 para interromper. O teste de visão (**Verificar**) é separado.
 3. Quando aparecer **Ouvindo**, fale um pedido curto, faça uma pausa e confira o que foi entendido. A barra mostra o volume do microfone padrão. Se ela não se mover, verifique a entrada padrão e a permissão para aplicativos da área de trabalho em Configurações do Windows > Privacidade > Microfone.
-4. Para mudar uma tarefa enquanto ela está sendo executada, comece a falar. O início de fala detectado cancela a tarefa e a frase final inicia a próxima. Ações já aplicadas não são desfeitas. No modo automático, não há confirmação antes de executar. Evite conversas paralelas, vídeos e ambientes ruidosos.
+4. Para mudar uma tarefa enquanto ela está sendo executada, comece a falar. A primeira transcrição parcial recebida cancela a tarefa. Se o serviço só enviar a frase completa, o cancelamento acontece quando ela chegar. Apenas a transcrição final do usuário inicia outra tarefa. Ações já aplicadas não são desfeitas. No modo automático, não há confirmação antes de executar. Evite conversas paralelas, vídeos e ambientes ruidosos.
 5. Diga **cancelar** para parar a tarefa sem desligar a escuta. Diga **desligar microfone**, clique em **Parar voz** ou pressione **F9** para encerrar. Prefira F9 quando precisar parar imediatamente. A escuta permanece ativa entre pedidos, inclusive durante a análise da tela.
 
-Com a voz ativa, trechos detectados pelo microfone padrão (inclusive vozes ao redor) são enviados ao Codex após uma pausa ou com até 25 segundos. Cada frase é uma consulta. O Brisa cria um WAV em uma pasta temporária e tenta apagá-lo ao concluir ou interromper. Uma falha abrupta pode deixar arquivos em `%TEMP%`. A tarefa usa também texto e capturas do monitor principal. O tempo de resposta depende da rede e do modelo.
+**Privacidade e uso do plano.** A sessão envia áudio contínuo do microfone padrão, inclusive sons e vozes ao redor, ao serviço Realtime. A conexão permanece aberta entre pedidos e pode consumir limites da conta. O Brisa não grava arquivos de áudio. O Codex recebe também texto e capturas do monitor principal ao executar tarefas. Pressione F9 ao terminar.
 
-**Falar respostas** usa a voz SAPI padrão do Windows para ler a resposta da IA. A transcrição pausa durante essa leitura para evitar eco. Use F9 para interromper a reprodução. **Nova conversa** limpa o contexto recente. **Verificar** testa a visão do Codex, sem testar o microfone.
+**Falar respostas** habilita a saída de áudio da chamada Realtime. Use fones para evitar que o microfone capture as respostas. Com a voz contínua desligada, a leitura de respostas a pedidos digitados usa a voz SAPI do Windows. **Nova conversa** limpa o contexto de tarefas no aplicativo. Para reiniciar também a chamada, pressione F9 e inicie novamente.
+
+Se a chamada falhar, atualize o Codex e confira o [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) e a permissão de microfone para aplicativos da área de trabalho. Redes que bloqueiam WebRTC podem impedir a conexão. Uma recusa de acesso à conta pode ocorrer mesmo com o teste de visão aprovado.
 
 O modo automático envia ao Codex a imagem do monitor principal, o pedido e os passos anteriores a cada consulta. Pode combinar foco e digitação, buscar texto, criar uma nota e abrir alguns aplicativos diretamente. O atalho de navegador abre a página do Google. Outros aplicativos dependem da interface visível. A latência varia com a rede, o modelo e o número de consultas.
 
@@ -43,7 +45,7 @@ O modo automático envia ao Codex a imagem do monitor principal, o pedido e os p
 Os binários não têm assinatura digital. Confira a origem do download e compare o SHA-256 com o valor correspondente em `SHA256SUMS.txt` da mesma release. Exemplo no PowerShell, dentro da pasta de downloads:
 
 ```powershell
-Get-FileHash .\Brisa-0.3.1-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Brisa-0.4.0-win-x64.zip -Algorithm SHA256
 ```
 
 O hash verifica a integridade do arquivo. Ele não identifica o autor do software. Não desative as proteções do Windows para executar o Brisa.
@@ -52,7 +54,7 @@ O hash verifica a integridade do arquivo. Ele não identifica o autor do softwar
 
 - Windows 10 ou 11 x64 com .NET Framework 4.8.
 - Para recursos de IA, internet, [Codex CLI oficial](https://developers.openai.com/codex/cli/) instalado no Windows e uma conta do ChatGPT com acesso ao Codex. O uso está sujeito aos limites e políticas da conta.
-- Para voz, microfone, saída de áudio e Codex com suporte à entrada de áudio.
+- Para voz, microfone, WebView2 Runtime atualizado e acesso ao Realtime pelo Codex.
 
 **Já usa o aplicativo Codex para Windows?** Clique primeiro em **Verificar**. O Brisa procura o executável de linha de comando incluído em instalações compatíveis do Codex, inclusive da Microsoft Store. Se aparecer um pedido de login, use **Conectar**. A sessão do aplicativo pode ser diferente da disponível para o CLI.
 
@@ -84,7 +86,7 @@ O controle permite cliques simples, duplos e direitos, rolagem, teclas seleciona
 
 ## Dados, segurança e limites
 
-**Iniciar envia o monitor principal inteiro**, inclusive o que aparece fora da janela ativa. A cada etapa, o Codex recebe a imagem, o pedido e o histórico de ações da tarefa. Isso vale também para o modo de orientação. Com voz ativa, as frases também são enviadas ao Codex.
+**Iniciar envia o monitor principal inteiro**, inclusive o que aparece fora da janela ativa. A cada etapa, o Codex recebe a imagem, o pedido e o histórico de ações da tarefa. Isso vale também para o modo de orientação. Com voz ativa, há transmissão contínua de áudio.
 
 O Brisa cria uma pasta temporária por consulta para o JPEG, o esquema JSON e a resposta. Tenta removê-la ao concluir ou cancelar. Um encerramento abrupto pode deixar arquivos em `%TEMP%`. O CLI é chamado em modo efêmero, com sandbox de leitura. Consulte o [guia de privacidade](LEIA-ME.md#privacidade-e-limites) e as políticas da sua conta.
 
@@ -111,19 +113,22 @@ cd brisa
 .\Brisa.exe
 ```
 
-O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.3.1`. Os arquivos ficam em `dist\0.3.1\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
+A primeira compilação baixa o SDK Microsoft.Web.WebView2 1.0.2903.40 do NuGet e confere o SHA-256 antes da extração. O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.4.0`. Os arquivos ficam em `dist\0.4.0\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
 
 | Arquivo | Responsabilidade |
 | --- | --- |
 | [App.cs](App.cs) | Interface, marcadores, aprovação e cancelamento. |
 | [Brain.cs](Brain.cs) | Login, integração com Codex, esquema e validação das ações. |
-| [Voice.cs](Voice.cs) | Microfone, detecção de fala e leitura de respostas. |
-| [CodexAudio.cs](CodexAudio.cs) | Comunicação com o Codex para transcrição. |
+| [Voice.cs](Voice.cs) | Comandos de parada e leitura local no modo texto. |
+| [CodexAudio.cs](CodexAudio.cs) | Sinalização e eventos do Codex Realtime. |
+| [WebAudio.cs](WebAudio.cs) e [Realtime.html](Realtime.html) | Microfone, áudio de saída e WebRTC via WebView2. |
 | [Auto.cs](Auto.cs) | Validação e execução de ações automáticas. |
 | [Desktop.cs](Desktop.cs) | Captura, coordenadas, verificação de foco e entrada do Windows. |
 | [Tests.cs](Tests.cs) | Testes de autenticação simulada, validação, coordenadas e estrutura nativa x64. |
 
 ## Publicar uma versão
+
+O teste `Tests.exe --voice` usa dois pares WebRTC locais, áudio sintético e eventos simulados do Codex. Ele não valida o acesso da conta ao serviço nem o microfone físico.
 
 O [workflow Windows x64](.github/workflows/windows.yml) usa o mesmo script de compilação local. Pull requests para `main`, pushes nessa branch e execuções manuais geram artefatos de teste por 14 dias. Compilações sem tag usam `0.0.0` e não publicam releases.
 
@@ -132,8 +137,8 @@ Após revisar o commit, confirmar a compilação e testar o aplicativo, um mante
 ```powershell
 git switch main
 git pull --ff-only
-git tag -a v0.3.1 -m "Brisa 0.3.1"
-git push origin v0.3.1
+git tag -a v0.4.0 -m "Brisa 0.4.0"
+git push origin v0.4.0
 ```
 
 O push de uma tag `vX.Y.Z` dispara a compilação no Windows. Se os testes e a verificação da versão passarem, um segundo job confere os hashes e compara o EXE com a cópia dentro do ZIP. Um terceiro job publica os arquivos verificados no GitHub Releases. Apenas o job de publicação recebe permissão de escrita. Tags `v0.*` geram pré-lançamentos. A partir de `v1.0.0`, as releases são estáveis. Para corrigir uma versão publicada, crie outra tag em vez de substituir os arquivos.

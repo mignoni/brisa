@@ -4,12 +4,18 @@
 const host = chrome.webview;
 const send = value => host.postMessage(value);
 const pc = new RTCPeerConnection();
+const remote = new Audio();
+remote.autoplay = true;
+remote.muted = true;
+pc.ontrack = e => { remote.srcObject = new MediaStream([e.track]); };
 const channel = pc.createDataChannel('oai-events');
 let stream, context, source, timer, disconnect;
 async function start(sample) {
-  context = new AudioContext();
+  context = new AudioContext(sample ? {sinkId:{type:'none'}} : {});
+  if(sample) send('context:'+context.state);
   await context.resume();
   if (sample) {
+    send("sample");
     const bytes = Uint8Array.from(atob(sample), c => c.charCodeAt(0));
     const pcm = new Int16Array(bytes.buffer);
     const dest = context.createMediaStreamDestination();
@@ -49,7 +55,7 @@ host.addEventListener('message', async ({data}) => {
   try {
     if(data.startsWith('start:')) await start(data.slice(6));
     else if(data.startsWith('answer:')) await pc.setRemoteDescription({type:'answer',sdp:data.slice(7)});
-    else if(data==='mute'||data==='listen') stream.getAudioTracks()[0].enabled=data==='listen';
+    else if(data==='sound'||data==='silent') remote.muted=data==='silent';
   } catch(e) { send(['NotAllowedError','NotFoundError','NotReadableError'].includes(e.name)?'mic':'failed'); }
 });
 addEventListener('pagehide',()=>{

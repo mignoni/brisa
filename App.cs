@@ -117,7 +117,7 @@ class Brisa : Form {
         Put(new Label(),26,251,260,25,"Use o login do navegador.");
         Put(continuous,27,278,220,29,"Voz contínua ao iniciar").Checked=true;
         Put(level,265,285,270,12,"");
-        Put(new Label(),27,310,518,28,"Realtime envia áudio contínuo ao Codex. Tarefas enviam texto e tela.");
+        Put(new Label(),27,310,518,28,"Com voz ativa, o Codex recebe áudio contínuo. F9 desliga.");
         stop=ActionButton("Parar voz • F9",27,149,delegate { StopAll(); });
         stop.Enabled=false;
         ActionButton("Testar guia",187,135,delegate { if(listening==null) Run(true); });
@@ -155,6 +155,7 @@ class Brisa : Form {
     }
     CancellationTokenSource listening;
     volatile bool playing;
+    Func<string,Task> say;
     bool ready;
     string queued,previousRequest="";
     int turn;
@@ -199,14 +200,14 @@ class Brisa : Form {
                 if(!String.IsNullOrWhiteSpace(prompt.Text)) Run(false);
             },(text,final)=>{
                 if(ready && !token.IsCancellationRequested) Heard(text,final);
-            },()=>playing,token);
+            },()=>speak.Checked,output=>say=output,token);
         } catch(Exception ex) {
             if(!token.IsCancellationRequested) failure=ex is InvalidDataException?ex.Message:
                 "Falha ao preparar voz ("+ex.GetType().Name+"). Confira a rede e o microfone. Desmarque Voz contínua para usar texto.";
         } finally {
             StopAll();
             Desktop.UnregisterHotKey(handle,2);
-            ready=false; listening=null; life.Dispose();
+            say=null; ready=false; listening=null; life.Dispose();
             if(!IsDisposed) {
                 if(failure!=null) continuous.Checked=false;
                 level.Value=0; continuous.Enabled=true; stop.Enabled=false;
@@ -241,7 +242,7 @@ class Brisa : Form {
         queued=text;
         prompt.Text=text;
         result.Text="Reconhecido: "+text+" • F9 cancela";
-        await Task.Yield();
+        await Task.Delay(120);
         while(current==turn && busy && !IsDisposed) await Task.Delay(30);
         if(current!=turn || IsDisposed || queued==null) return;
         queued=null;
@@ -251,6 +252,11 @@ class Brisa : Form {
         result.Text=message;
         Show(); Activate();
         if(!speak.Checked) return;
+        if(ready && say!=null) {
+            try { await say(message); }
+            catch(Exception) { if(!token.IsCancellationRequested) result.Text=message+"\r\nFalha ao enviar a resposta ao Realtime."; }
+            return;
+        }
         using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(token)) {
             timeout.CancelAfter(TimeSpan.FromSeconds(35));
             playing=true;
@@ -269,11 +275,23 @@ class Brisa : Form {
             result.Text="Localizando o Codex…";
             var cli=await Task.Run(()=>new Codex());
             if(audio) {
-                result.Text="Enviando uma frase de exemplo ao Codex, sem abrir o microfone…";
-                await cli.Verify(session.Token);
-                string words=await CodexAudio.Run(cli,Handle,null,null,null,session.Token);
-                result.Text=words.ToLowerInvariant().Contains("calculador")?"Realtime reconheceu o exemplo: "+words:
-                    "O Realtime não reconheceu a frase de teste. Resposta: "+words;
+                var handle=Handle;
+                if(!Desktop.RegisterHotKey(handle,2,0x4000,120)) { result.Text="F9 indisponível. Libere o atalho e tente novamente."; return; }
+                stop.Enabled=true;
+                try {
+                    status.Text="Conectando ao Realtime…";
+                    result.Text="Teste com microfone. Aguarde para falar. F9 cancela.";
+                    await cli.Verify(session.Token);
+                    string words=await CodexAudio.Run(cli,handle,peak=>{
+                        level.Value=peak;
+                        status.Text="Ouvindo • F9 desliga";
+                        result.Text="Fale uma frase agora. O teste envia áudio ao Codex e não executa comandos.";
+                    },null,null,null,session.Token);
+                    result.Text="O Realtime ouviu: "+words+"\r\nTeste encerrado. Para continuar, marque Voz contínua e clique em Iniciar.";
+                } finally {
+                    Desktop.UnregisterHotKey(handle,2);
+                    if(!IsDisposed) { status.Text="Microfone desligado"; level.Value=0; stop.Enabled=false; }
+                }
             } else if(login) {
                 result.Text="Conclua o login no navegador. Se ele não abrir, use codex login no PowerShell e depois clique em Verificar.";
                 await cli.Login(session.Token);
@@ -285,7 +303,7 @@ class Brisa : Form {
             }
 
         } catch(InvalidDataException ex) { result.Text=ex.Message; }
-        catch(OperationCanceledException) { result.Text="Tempo esgotado. Tente conectar novamente."; }
+        catch(OperationCanceledException) { result.Text=audio?"Teste de voz interrompido.":"Tempo esgotado. Tente conectar novamente."; }
         catch(Exception) { result.Text="Não foi possível abrir o Codex CLI. Confira a instalação no LEIA-ME."; }
         finally { session.Dispose(); session=null; busy=false; }
     }
