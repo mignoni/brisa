@@ -115,12 +115,23 @@ class Tests {
         var input=new StreamReader(Console.OpenStandardInput(),System.Text.Encoding.UTF8);
         Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         Assert(input.ReadLine().Contains("initialize"));
-        Console.WriteLine("{\"id\":1,\"result\":{}}");
+        Console.WriteLine("{\"id\":1,\"result\":{\"userAgent\":\"brisa/0.178.0 (Windows)\"}}");
         Assert(input.ReadLine().Contains("initialized"));
         Assert(input.ReadLine().Contains("thread"));
         Console.WriteLine("{\"id\":2,\"result\":{\"thread\":{\"id\":\"fixture\",\"status\":{\"type\":\"idle\"}}}}");
         var start=input.ReadLine();
         Assert(start.Contains("thread/realtime/start") && start.Contains("webrtc") && start.Contains("offer"));
+        var mode=Environment.GetEnvironmentVariable("BRISA_FIXTURE");
+        if(mode=="compat" && start.Contains("\"v3\"")) {
+            Console.WriteLine("{\"id\":3,\"error\":{\"code\":-32602,\"message\":\"unknown variant v3\"}}");
+            return;
+        }
+        Assert(start.Contains(mode=="compat"?"\"v1\"":"\"v3\""));
+        if(mode=="auth") {
+            Console.WriteLine("{\"method\":\"thread/realtime/error\",\"params\":{\"threadId\":\"fixture\",\"message\":\"unexpected status 401 Unauthorized private-data\"}}");
+            return;
+        }
+        Console.WriteLine("{\"method\":\"error\",\"params\":{\"willRetry\":true,\"error\":{\"message\":\"retrying\"}}}");
         Console.WriteLine("{\"method\":\"thread/realtime/sdp\",\"params\":{\"threadId\":\"fixture\",\"sdp\":\"answer\"}}");
         Console.WriteLine("{\"id\":3,\"result\":{}}");
         if(Environment.GetEnvironmentVariable("BRISA_FIXTURE")=="fail") {
@@ -186,6 +197,18 @@ class Tests {
             }
             Environment.SetEnvironmentVariable("BRISA_FIXTURE","fail");
             Reject(()=>CodexAudio.Connect(cli,"offer",s=>{},null,System.Threading.CancellationToken.None).GetAwaiter().GetResult());
+            using(var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15))) {
+                Environment.SetEnvironmentVariable("BRISA_FIXTURE","compat");
+                Assert(CodexAudio.Connect(cli,"offer",s=>{},null,timeout.Token).GetAwaiter().GetResult()=="user");
+                Environment.SetEnvironmentVariable("BRISA_FIXTURE","auth");
+                try {
+                    CodexAudio.Connect(cli,"offer",s=>{},null,timeout.Token).GetAwaiter().GetResult();
+                    Assert(false);
+                } catch(InvalidDataException e) {
+                    Assert(e.Message.Contains("v3") && e.Message.Contains("CLI 0.178.0") && e.Message.Contains("HTTP 401"));
+                    Assert(!e.Message.Contains("private-data") && !e.Message.Contains("v1"));
+                }
+            }
             TestWebRTC();
             return;
         }

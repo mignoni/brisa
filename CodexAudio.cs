@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.Serialization;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -12,6 +13,9 @@ static class CodexAudio {
         [DataMember] public string id {get;set;}
     }
     [DataContract] class Packet {
+        [DataMember] public bool willRetry {get;set;}
+        [DataMember] public string userAgent {get;set;}
+        [DataMember] public object code {get;set;}
         [DataMember] public object id {get;set;}
         [DataMember] public string method {get;set;}
         [DataMember(Name="params")] public Packet body {get;set;}
@@ -25,56 +29,93 @@ static class CodexAudio {
         [DataMember] public string delta {get;set;}
         [DataMember] public string text {get;set;}
     }
-    static async Task<Packet> Next(Process server,CancellationToken token) {
+    // Show only protocol metadata. Raw server errors may contain private data.
+    sealed class Attempt {
+        internal readonly string protocol;
+        internal string stage="initialize",cli="",reason="";
+        internal bool retry;
+        internal Attempt(string version) { protocol=version; }
+        internal InvalidDataException Error(Packet error,bool request) {
+            string msg=error==null?"":(error.message??"").ToLowerInvariant();
+            string rpc=error==null?"":Convert.ToString(error.code);
+            if(!Regex.IsMatch(rpc,@"^-?[0-9]{1,6}$")) rpc="";
+            var status=Regex.Match(msg,@"\b(?:status(?: code)?|http(?:/\d(?:\.\d)?)?|response)?[ :=]*(\b[45]\d\d)\b").Groups[1].Value;
+            bool start=stage=="abertura";
+            string hint;
+            reason=status!=""?"HTTP "+status:rpc!=""?"RPC "+rpc:request?"solicitação do servidor":"erro do serviço";
+            if(status=="401" || Codex.AuthenticationFailed(msg) || msg.Contains("unauthorized"))
+                hint="Login recusado. Clique em Conectar e entre novamente com o ChatGPT.";
+            else if(status=="403" || msg.Contains("not entitled") || msg.Contains("forbidden"))
+                hint="Acesso negado. Confira se a conta e a organização permitem voz no Codex.";
+            else if(status=="429" || msg.Contains("rate limit") || msg.Contains("quota"))
+                hint="Limite do Codex atingido. Confira o uso da conta e aguarde.";
+            else if(msg.Contains("api key"))
+                hint="Esta conexão exige chave. Atualize o CLI e confira o login do ChatGPT.";
+            else if(msg.Contains("certificate") || msg.Contains("tls"))
+                hint="Falha de certificado TLS. Confira o relógio e o proxy do Windows.";
+            else if(msg.Contains("timed out") || msg.Contains("timeout") || msg.Contains("dns") || msg.Contains("error sending request") || msg.Contains("connection refused"))
+                hint="Falha de rede. Confira a conexão e o proxy do Windows.";
+            else if(status.StartsWith("5"))
+                hint="Serviço indisponível. Tente novamente em alguns minutos.";
+            else if(status=="400" || status=="404" || status=="410" || status=="422" || rpc=="-32602" ||
+                    msg.Contains("unsupported") || msg.Contains("unknown variant") || msg.Contains("invalid params") ||
+                    msg.Contains("unknown field") || msg.Contains("not supported") || msg.Contains("model_not_found")) {
+                retry=start && protocol=="v3" && !request;
+                hint="Protocolo ou modelo recusado. Atualize o Codex e tente Testar voz.";
+            } else if(rpc=="-32601" || msg.Contains("method not found"))
+                hint="Este CLI não reconheceu o método. Atualize o Codex.";
+            else if(request)
+                hint="O CLI pediu uma interação inesperada. Verifique o login no Codex.";
+            else
+                hint="O Codex interrompeu a chamada. Confira se a voz funciona no próprio Codex.";
+            return new InvalidDataException("Realtime "+protocol+" • "+stage+" • "+reason+cli+"\r\n"+hint);
+        }
+    }
+    static async Task<Packet> Next(Process server,Attempt attempt,CancellationToken token) {
         string line=await server.StandardOutput.ReadLineAsync();
         token.ThrowIfCancellationRequested();
         if(line==null) throw new InvalidDataException("O Codex CLI encerrou a sessão Realtime. Atualize o Codex.");
         var p=Brain.Read<Packet>(line);
         if(p.error!=null || p.method=="error" || p.method=="thread/realtime/error" || (p.method!=null && p.id!=null)) {
             var error=p.error??(p.body==null?null:p.body.error??p.body);
-            var msg=error==null?"":(error.message??"").ToLowerInvariant();
-            if(Codex.AuthenticationFailed(msg) || msg.Contains("unauthorized"))
-                throw new InvalidDataException("Sessão do Codex recusada. Clique em Conectar e entre novamente.");
-            if(msg.Contains("limit") || msg.Contains("quota"))
-                throw new InvalidDataException("Limite do Codex atingido. Verifique o uso da conta.");
-            if(msg.Contains("403") || msg.Contains("not entitled") || msg.Contains("forbidden"))
-                throw new InvalidDataException("O Codex negou acesso ao Realtime. Confira a disponibilidade na sua conta.");
-            if(msg.Contains("method") || msg.Contains("invalid params") || msg.Contains("unknown field"))
-                throw new InvalidDataException("Este Codex CLI não reconheceu o protocolo Realtime. Atualize o Codex.");
-            if(msg.Contains("api key"))
-                throw new InvalidDataException("O Codex exigiu chave para esta conexão Realtime. Atualize o CLI e confira o login do ChatGPT.");
-            throw new InvalidDataException("Falha no Realtime do Codex. Confira a conexão e o acesso a voz na conta.");
+            if(p.method=="error" && p.body!=null && p.body.willRetry) return p;
+            throw attempt.Error(error,p.method!=null && p.id!=null);
         }
         return p;
     }
-    static async Task<Packet> Call(Process server,StreamWriter writer,int id,string method,string fields,CancellationToken token) {
+    static async Task<Packet> Call(Process server,Attempt attempt,StreamWriter writer,int id,string method,string fields,CancellationToken token) {
         await writer.WriteLineAsync("{\"id\":"+id+",\"method\":"+Brain.Json(method)+",\"params\":{"+fields+"}}");
         while(true) {
-            var packet=await Next(server,token);
+            var packet=await Next(server,attempt,token);
             if(Convert.ToString(packet.id)==id.ToString()) return packet.result;
         }
     }
-    static async Task<string> Stream(Process server,Action<Func<string,Task>> output,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
+    static async Task<string> Stream(Process server,Attempt attempt,Action<Func<string,Task>> output,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
         var writer=new StreamWriter(server.StandardInput.BaseStream,new UTF8Encoding(false)) {AutoFlush=true};
-        await Call(server,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.4.0\"},\"capabilities\":{\"experimentalApi\":true}",token);
+        var init=await Call(server,attempt,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.4.1\"},\"capabilities\":{\"experimentalApi\":true}",token);
         await writer.WriteLineAsync("{\"method\":\"initialized\",\"params\":{}}");
-        var state=await Call(server,writer,2,"thread/start","\"ephemeral\":true,\"sandbox\":\"read-only\",\"approvalPolicy\":\"never\",\"developerInstructions\":\"Não execute ações nem use ferramentas.\"",token);
+        var version=Regex.Match(init.userAgent??"",@"/(\d{1,4}\.\d{1,4}\.\d{1,4})\b");
+        if(version.Success) attempt.cli=" • CLI "+version.Groups[1].Value;
+        attempt.stage="thread/start";
+        var state=await Call(server,attempt,writer,2,"thread/start","\"ephemeral\":true,\"sandbox\":\"read-only\",\"approvalPolicy\":\"never\",\"developerInstructions\":\"Não execute ações nem use ferramentas.\"",token);
         var thread=state.thread.id;
         if(String.IsNullOrEmpty(thread)) throw new InvalidDataException("O Codex não iniciou a conversa.");
+        attempt.stage="abertura";
         // SDP may arrive before the RPC acknowledgement.
         await writer.WriteLineAsync("{\"id\":3,\"method\":\"thread/realtime/start\",\"params\":{\"threadId\":"+Brain.Json(thread)+
-            ",\"version\":\"v1\",\"outputModality\":\"audio\",\"includeStartupContext\":false,\"clientManagedHandoffs\":true,"+
+            ",\"version\":"+Brain.Json(attempt.protocol)+",\"outputModality\":\"audio\",\"includeStartupContext\":false,\"clientManagedHandoffs\":true,"+
             "\"prompt\":\"Escute em português brasileiro. Não use ferramentas nem delegue. Aguarde em silêncio. Só fale ao receber uma resposta do aplicativo para ler em voz alta.\","+
             "\"transport\":{\"type\":\"webrtc\",\"sdp\":"+Brain.Json(offer)+"}}}");
         int sequence=3;
         if(output!=null) output(text=>writer.WriteLineAsync("{\"id\":"+(++sequence)+",\"method\":\"thread/realtime/appendSpeech\",\"params\":{\"threadId\":"+Brain.Json(thread)+",\"text\":"+Brain.Json(text)+"}}"));
         bool negotiated=false;
         while(true) {
-            var p=await Next(server,token);
+            var p=await Next(server,attempt,token);
             var b=p.body;
             if(b==null || b.threadId!=thread) continue;
             if(p.method=="thread/realtime/closed") throw new InvalidDataException("O Codex encerrou o Realtime. Inicie uma nova chamada.");
             if(p.method=="thread/realtime/sdp" && !negotiated && !String.IsNullOrEmpty(b.sdp)) {
+                attempt.stage="sessão";
                 answer(b.sdp);
                 negotiated=true;
             }
@@ -88,6 +129,17 @@ static class CodexAudio {
         }
     }
     internal static async Task<string> Connect(Codex cli,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token,Action<Func<string,Task>> output=null) {
+        var first=new Attempt("v3");
+        try { return await Start(first,cli,offer,answer,heard,token,output); }
+        catch(InvalidDataException) { if(!first.retry) throw; }
+        // No SDP answer has been applied, so the original local offer is still valid.
+        token.ThrowIfCancellationRequested();
+        try { return await Start(new Attempt("v1"),cli,offer,answer,heard,token,output); }
+        catch(InvalidDataException ex) {
+            throw new InvalidDataException(ex.Message+"\r\nTentativa anterior em v3 • "+first.reason);
+        }
+    }
+    static async Task<string> Start(Attempt attempt,Codex cli,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token,Action<Func<string,Task>> output) {
         var info=cli.StartInfo("app-server --disable shell_tool --disable apps --disable hooks -c web_search=disabled -c forced_login_method=chatgpt -c sandbox_mode=read-only -c approval_policy=never",Path.GetTempPath());
         token.ThrowIfCancellationRequested();
         using(var server=Process.Start(info)) {
@@ -97,7 +149,7 @@ static class CodexAudio {
             using(token.Register(kill)) {
                 try {
                     server.BeginErrorReadLine();
-                    return await Stream(server,output,offer,answer,heard,token);
+                    return await Stream(server,attempt,output,offer,answer,heard,token);
                 } finally { kill(); }
             }
         }

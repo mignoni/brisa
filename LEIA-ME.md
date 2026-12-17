@@ -22,6 +22,10 @@ Requer Windows 10 ou 11 x64 com .NET Framework 4.8. Para gerar o programa e exec
 
 **Falar respostas** habilita a saída de áudio da chamada Realtime. Use fones para evitar que o microfone capture as respostas. Com a voz contínua desligada, a leitura de respostas a pedidos digitados usa a voz SAPI do Windows. **Nova conversa** limpa o contexto de tarefas no aplicativo. Para reiniciar também a chamada, pressione F9 e inicie novamente.
 
+O Brisa tenta o protocolo WebRTC v3 do Codex. Se o serviço ou CLI rejeitar a versão ou o modelo antes da conexão, tenta v1 uma vez. Não repete a chamada em caso de recusa de login, falta de permissão ou limite de uso. Uma falha não desmarca a opção de voz nem deixa o microfone ligado.
+
+Se houver erro, anote a etapa e os códigos exibidos em **Testar voz**. HTTP 401 indica recusa de autenticação. Use **Conectar** e entre de novo. HTTP 403 indica acesso negado e HTTP 429 pode indicar limite de uso. A versão do CLI aparece quando informada pelo Codex. Não compartilhe tokens nem arquivos de login.
+
 Se a chamada falhar, atualize o Codex e confira o [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) e a permissão de microfone para aplicativos da área de trabalho. Redes que bloqueiam WebRTC podem impedir a conexão. Uma recusa de acesso à conta pode ocorrer mesmo com o teste de visão aprovado.
 
 O modo automático envia ao Codex a imagem do monitor principal, o pedido e os passos anteriores a cada consulta. Pode combinar foco e digitação, buscar texto, criar uma nota e abrir alguns aplicativos diretamente. O atalho de navegador abre a página do Google. Outros aplicativos dependem da interface visível. A latência varia com a rede, o modelo e o número de consultas.

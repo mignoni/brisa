@@ -209,7 +209,6 @@ class Brisa : Form {
             Desktop.UnregisterHotKey(handle,2);
             say=null; ready=false; listening=null; life.Dispose();
             if(!IsDisposed) {
-                if(failure!=null) continuous.Checked=false;
                 level.Value=0; continuous.Enabled=true; stop.Enabled=false;
                 status.Text="Microfone desligado";
                 result.Text=failure??"Escuta encerrada. Clique em Iniciar para ouvir novamente.";
