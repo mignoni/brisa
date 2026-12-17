@@ -52,8 +52,6 @@ class Tests {
     static void TestProtocol() {
         Assert(Voice.Peak(new byte[]{0,128})==100);
         Assert(Voice.StopWord("Cancelar"));
-        Assert(Voice.NormalizeCommand("Abra, calculador.")=="Abra a Calculadora.");
-        Assert(Voice.NormalizeCommand("digite abra calculador")=="digite abra calculador");
         Assert(!Voice.StopWord("abra a calculadora"));
         string json="{\"safe\":true,\"step\":{\"action\":\"open\",\"value\":\"calc\",\"message\":\"Abrir\",\"x\":0,\"y\":0}}";
         Assert(Automatic.Parse(json).action=="open");
@@ -114,14 +112,34 @@ class Tests {
         var s=new Step { action=value==""?"done":"type",message="Teste",value=value };
         File.WriteAllText("reply.json",Brain.Json(new Automatic { step=s,safe=true }));
     }
+    static void AudioServerFixture() {
+        var input=new StreamReader(Console.OpenStandardInput(),System.Text.Encoding.UTF8);
+        Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+        Assert(input.ReadLine().Contains("initialize"));
+        Console.WriteLine("{\"id\":1,\"result\":{}}");
+        Assert(input.ReadLine().Contains("initialized"));
+        Assert(input.ReadLine().Contains("thread"));
+        Console.WriteLine("{\"id\":2,\"result\":{\"thread\":{\"id\":\"fixture\"}}}");
+        Assert(input.ReadLine().Contains("localAudio"));
+        byte[] wave=File.ReadAllBytes("voice.wav");
+        Assert(System.Text.Encoding.ASCII.GetString(wave,0,4)=="RIFF" && wave.Length>44);
+        Console.WriteLine("{\"id\":3,\"result\":{\"turn\":{\"id\":\"t\"}}}");
+        string words=Environment.GetEnvironmentVariable("BRISA_FIXTURE");
+        if(words=="fail") { Console.WriteLine("{\"method\":\"error\",\"params\":{\"error\":{\"message\":\"unsupported audio\"}}}"); return; }
+        string text=Brain.Json("{\"text\":"+Brain.Json(words)+"}");
+        Console.WriteLine("{\"method\":\"item/completed\",\"params\":{\"threadId\":\"fixture\",\"item\":{\"type\":\"agentMessage\",\"text\":"+text+"}}}");
+        Console.WriteLine("{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"fixture\",\"turn\":{\"status\":\"completed\"}}}");
+    }
     [STAThread]
     static void Main(string[] args) {
         if(args.Length==1 && args[0]=="--notepad") { TestNotepad(); return; }
         if(args.Length>0 && args[0]=="login") { Console.WriteLine("Logged in using ChatGPT"); return; }
         if(args.Length>0 && args[0]=="exec") { ModelFixture(); return; }
         if(args.Length==1 && args[0]=="--auto") { TestAuto(); return; }
+        if(args.Length>0 && args[0]=="app-server") { AudioServerFixture(); return; }
         if(args.Length==1 && args[0]=="--voice") {
-            Voice.Install(System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+            Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);
+            var cli=new Codex();
             var segment=new Voice.Segment();
 
             int heard=0;
@@ -132,12 +150,15 @@ class Tests {
                     if(pos<bytes.Length) Array.Copy(bytes,pos,chunk,0,Math.Min(chunk.Length,bytes.Length-pos));
                     var pcm=segment.Feed(chunk);
                     if(pcm==null) continue;
-                    string words=Voice.Decode(pcm,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
-                    Console.WriteLine("Recognized: "+words);
+                    Environment.SetEnvironmentVariable("BRISA_FIXTURE",trial==0?"Abra a calculadora":"Cancelar");
+                    string words=CodexAudio.Decode(cli,pcm,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+                    Console.WriteLine("Mock transcript: "+words);
                     if(trial==0?words.ToLowerInvariant().Contains("calculadora"):Voice.StopWord(words)) heard++;
                 }
             }
             Assert(heard==2);
+            Environment.SetEnvironmentVariable("BRISA_FIXTURE","fail");
+            Reject(()=>CodexAudio.Decode(cli,new byte[3200],System.Threading.CancellationToken.None).GetAwaiter().GetResult());
             return;
         }
         TestProtocol();

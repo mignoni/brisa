@@ -1,12 +1,7 @@
-using System.IO.Compression;
-using System.Net;
-using System.Security.Cryptography;
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Media;
 using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -70,42 +65,6 @@ sealed class Microphone : IDisposable {
 }
 
 static class Voice {
-    const string RuntimeUrl="https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.3/whisper-bin-x64.zip";
-    const string RuntimeHash="d824b1e37599f882b396e73f1ee0bfd5d0529f700314c48311dcbd00b803321d";
-    const string ModelUrl="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin";
-    const string ModelHash="422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898";
-    static readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Brisa","whisper-183-base");
-    static string Cli { get { return Path.Combine(root,"Release","whisper-cli.exe"); } }
-    public static bool Installed { get { return File.Exists(Cli) && File.Exists(Path.Combine(root,"model.bin")); } }
-    static async Task Fetch(string url,string hash,string path,CancellationToken token) {
-        using(var client=new WebClient())
-        using(token.Register(client.CancelAsync)) {
-            token.ThrowIfCancellationRequested();
-            client.Headers.Add("User-Agent","Brisa/0.3.0");
-            await client.DownloadFileTaskAsync(new Uri(url),path);
-        }
-        token.ThrowIfCancellationRequested();
-        using(var sha=SHA256.Create())
-        using(var file=File.OpenRead(path))
-            if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","").ToLowerInvariant()!=hash)
-                throw new InvalidDataException("O pacote de voz não passou na verificação SHA-256.");
-    }
-    public static async Task Install(CancellationToken token) {
-        if(Installed) return;
-        ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
-        var dir=Directory.CreateDirectory(root+"-"+Guid.NewGuid().ToString("N")).FullName;
-        try {
-            string zip=Path.Combine(dir,"runtime.zip");
-            Console.WriteLine("Downloading whisper.cpp");
-            await Fetch(RuntimeUrl,RuntimeHash,zip,token);
-            ZipFile.ExtractToDirectory(zip,dir);
-            File.Delete(zip);
-            Console.WriteLine("Downloading model");
-            await Fetch(ModelUrl,ModelHash,Path.Combine(dir,"model.bin"),token);
-            token.ThrowIfCancellationRequested();
-            Directory.Move(dir,root);
-        } finally { if(Directory.Exists(dir)) Directory.Delete(dir,true); }
-    }
     internal static byte[] Wav(byte[] pcm) {
         using(var stream=new MemoryStream())
         using(var w=new BinaryWriter(stream)) {
@@ -115,49 +74,6 @@ static class Voice {
             w.Write(Encoding.ASCII.GetBytes("data")); w.Write(pcm.Length); w.Write(pcm);
             return stream.ToArray();
         }
-    }
-    public static async Task<string> Decode(byte[] pcm,CancellationToken token) {
-        string name=Guid.NewGuid().ToString("N")+".wav";
-        string path=Path.Combine(root,name);
-        try {
-            token.ThrowIfCancellationRequested();
-            File.WriteAllBytes(path,Wav(pcm));
-            return await Transcribe(name,token);
-        } finally { File.Delete(path); }
-    }
-    static async Task<string> Transcribe(string name,CancellationToken token) {
-        var info=new ProcessStartInfo(Cli,"-m model.bin -l pt -nt -np -t 4 --prompt \"Em português brasileiro. Cancelar, parar, abrir, calcular, calculadora.\" -f "+name) {
-            WorkingDirectory=root,UseShellExecute=false,
-            RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true,StandardOutputEncoding=Encoding.UTF8
-        };
-        token.ThrowIfCancellationRequested();
-        using(var p=Process.Start(info))
-        using(token.Register(delegate {
-            try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {}
-        })) {
-            var output=p.StandardOutput.ReadToEndAsync();
-            var errors=p.StandardError.ReadToEndAsync();
-            string words=(await output).Trim();
-            string diagnostic=await errors;
-            p.WaitForExit();
-            token.ThrowIfCancellationRequested();
-            if(diagnostic.Contains("failed to read audio") || diagnostic.Contains("failed to open audio"))
-                throw new InvalidDataException("O Whisper não conseguiu ler o áudio local.");
-            if(p.ExitCode!=0) throw new InvalidDataException("O Whisper não iniciou. Verifique o Microsoft Visual C++ Redistributable x64. Código "+p.ExitCode);
-            if(words.StartsWith("[") || words.StartsWith("(") || words.Length>2000) return "";
-            return NormalizeCommand(words);
-        }
-    }
-    // Only normalize standalone launch requests, never words inside dictated content.
-    internal static string NormalizeCommand(string words) {
-        var match=System.Text.RegularExpressions.Regex.Match(words,
-            @"^(?:abra|abre|abrir|inicie|iniciar),? +(?>[oa] +)?(calculador|calculadora|bloco de nota|bloco de notas|explorador de arquivo|explorador de arquivos)[.!?]?$",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        if(!match.Success) return words;
-        var name=match.Groups[1].Value.ToLowerInvariant();
-        if(name.StartsWith("calculador")) return "Abra a Calculadora.";
-        if(name.StartsWith("bloco")) return "Abra o Bloco de Notas.";
-        return "Abra o Explorador de Arquivos.";
     }
     internal static int Peak(byte[] data) {
         int peak=0;
@@ -182,7 +98,7 @@ static class Voice {
                 if(pre.Count>5) pre.Dequeue();
                 loud=speech?loud+1:0;
                 if(loud<2) return null;
-                // Give Whisper the same 300 ms pre-roll even if speech starts immediately.
+                // Give the recognizer the same 300 ms pre-roll even if speech starts immediately.
                 for(int pad=pre.Count;pad<5;pad++) audio.Write(new byte[3200],0,3200);
                 while(pre.Count>0) { var block=pre.Dequeue(); audio.Write(block,0,block.Length); }
                 return null;
@@ -196,19 +112,20 @@ static class Voice {
             return bytes;
         }
     }
-    public static void Listen(Action<int,string,bool> report,Func<bool> muted,CancellationToken token) {
+    public static void Listen(Codex cli,Action<int,string,bool> report,Func<bool> muted,CancellationToken token) {
         using(var mic=new Microphone())
-        using(var active=CancellationTokenSource.CreateLinkedTokenSource(token)) {
+ {
             report(0,"",false);
             var timer=Stopwatch.StartNew();
             var segment=new Segment();
             Task<string> words=null;
-            bool superseded=false;
+            CancellationTokenSource active=null;
             try {
                 while(!token.IsCancellationRequested) {
                     if(words!=null && words.IsCompleted) {
                         var text=words.GetAwaiter().GetResult();
-                        if(!superseded) report(0,text,true);
+                        report(0,text,true);
+                        active.Dispose(); active=null;
                         words=null;
                     }
                     var data=mic.Poll();
@@ -221,17 +138,26 @@ static class Voice {
                     bool before=segment.Active;
                     var pcm=segment.Feed(data);
                     if(!before && segment.Active) {
-                        superseded=true;
+                        if(active!=null) {
+                            active.Cancel();
+                            try { words.GetAwaiter().GetResult(); } catch(OperationCanceledException) {}
+                            active.Dispose(); active=null; words=null;
+                        }
                         report(Peak(data),"Detectei fala…",false);
                     } else report(Peak(data),"",false);
                     if(pcm!=null) {
-                        if(words!=null) words.GetAwaiter().GetResult();
-                        superseded=false;
+                        active=CancellationTokenSource.CreateLinkedTokenSource(token);
                         report(0,"Transcrevendo…",false);
-                        words=Decode(pcm,active.Token);
+                        words=CodexAudio.Decode(cli,pcm,active.Token);
                     }
                 }
-            } finally { active.Cancel(); }
+            } finally {
+                if(active!=null) {
+                    active.Cancel();
+                    try { if(words!=null) words.GetAwaiter().GetResult(); } catch(Exception) {}
+                    active.Dispose();
+                }
+            }
         }
     }
     public static bool StopWord(string words) {

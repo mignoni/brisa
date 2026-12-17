@@ -116,7 +116,7 @@ class Brisa : Form {
         Put(new Label(),26,251,260,25,"Use o login do navegador.");
         Put(continuous,27,278,220,29,"Voz contínua ao iniciar").Checked=true;
         Put(level,265,285,270,12,"");
-        Put(new Label(),27,310,516,28,"Áudio local. Cada pedido envia o texto e a tela ao Codex.");
+        Put(new Label(),27,310,518,28,"Com voz ativa, o Codex recebe o áudio das frases, texto e tela.");
         stop=ActionButton("Parar voz • F9",27,149,delegate { StopAll(); });
         stop.Enabled=false;
         ActionButton("Testar guia",187,135,delegate { if(listening==null) Run(true); });
@@ -125,7 +125,9 @@ class Brisa : Form {
             if(!busy) { turn++; queued=null; previousRequest=conversation=""; prompt.Clear(); result.Text="Pronto para outro pedido."; prompt.Focus(); }
         });
         clear.Top=396;
-        Put(status,217,399,324,46,"Microfone desligado");
+        var testVoice=ActionButton("Testar voz",217,112,delegate { Account(false,true); });
+        testVoice.Top=396;
+        Put(status,337,395,205,51,"Microfone desligado");
         result.Multiline=true; result.ReadOnly=true; result.ScrollBars=ScrollBars.Vertical;
         result.BorderStyle=BorderStyle.None; result.BackColor=BackColor;
         Put(result,27,451,512,102,"Experimente no modo Automático: abra a Calculadora e calcule 25 vezes 8. Use apenas em tarefas de baixo risco.");
@@ -174,11 +176,6 @@ class Brisa : Form {
         if(listening==null) Listen();
     }
     async void Listen() {
-        if(!Voice.Installed && MessageBox.Show(this,
-            "Baixar o Whisper local e o modelo multilíngue (cerca de 60 MB) do GitHub e Hugging Face? O áudio fica no computador. Cada pedido reconhecido envia texto e tela ao Codex. Use F9 para desligar.",
-            "Configurar voz contínua",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes) {
-            continuous.Checked=false; return;
-        }
         var handle=Handle;
         if(!Desktop.RegisterHotKey(handle,2,0x4000,120)) { result.Text="F9 indisponível. Libere o atalho e tente novamente."; return; }
         var life=listening=new CancellationTokenSource();
@@ -186,12 +183,13 @@ class Brisa : Form {
         continuous.Enabled=false; stop.Enabled=true;
         string failure=null;
         try {
-            status.Text=Voice.Installed?"Preparando voz…":"Baixando voz…";
-            await Task.Run(()=>Voice.Install(token),token);
+            var context=SynchronizationContext.Current;
+            status.Text="Conferindo login do Codex…";
+            var cli=await Task.Run(()=>new Codex());
+            await cli.Verify(token);
             token.ThrowIfCancellationRequested();
             status.Text="Abrindo microfone…";
-            var context=SynchronizationContext.Current;
-            await Task.Run(()=>Voice.Listen((peak,text,final)=>context.Post(_=>{
+            await Task.Run(()=>Voice.Listen(cli,(peak,text,final)=>context.Post(_=>{
                 if(life!=listening || token.IsCancellationRequested || IsDisposed) return;
                 if(!ready) {
                     ready=true;
@@ -209,6 +207,7 @@ class Brisa : Form {
             Desktop.UnregisterHotKey(handle,2);
             ready=false; listening=null; life.Dispose();
             if(!IsDisposed) {
+                if(failure!=null) continuous.Checked=false;
                 level.Value=0; continuous.Enabled=true; stop.Enabled=false;
                 status.Text="Microfone desligado";
                 result.Text=failure??"Escuta encerrada. Clique em Iniciar para ouvir novamente.";
@@ -260,7 +259,7 @@ class Brisa : Form {
             finally { playing=false; status.Text=ready?"Ouvindo • F9 desliga":"Microfone desligado"; }
         }
     }
-    async void Account(bool login) {
+    async void Account(bool login,bool audio=false) {
         if(listening!=null) { result.Text="Desligue a voz com F9 antes de verificar a conta."; return; }
         if(busy) return;
         busy=true;
@@ -268,7 +267,17 @@ class Brisa : Form {
         try {
             result.Text="Localizando o Codex…";
             var cli=await Task.Run(()=>new Codex());
-            if(login) {
+            if(audio) {
+                result.Text="Enviando uma frase de exemplo ao Codex, sem abrir o microfone…";
+                await cli.Verify(session.Token);
+                using(var resource=typeof(Brisa).Assembly.GetManifestResourceStream("abrir.pcm"))
+                using(var buffer=new MemoryStream()) {
+                    resource.CopyTo(buffer);
+                    string words=await CodexAudio.Decode(cli,buffer.ToArray(),session.Token);
+                    result.Text=words.ToLowerInvariant().Contains("calculador")?"Áudio reconhecido pelo Codex: "+words:
+                        "O Codex não reconheceu a frase de teste. Resposta: "+words;
+                }
+            } else if(login) {
                 result.Text="Conclua o login no navegador. Se ele não abrir, use codex login no PowerShell e depois clique em Verificar.";
                 await cli.Login(session.Token);
                 result.Text="Login registrado no Codex. Clique em Verificar para testar o acesso ao modelo.";

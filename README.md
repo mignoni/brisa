@@ -17,13 +17,17 @@ O programa é independente e não é um produto oficial da OpenAI.
 
 ### Uma sessão para vários pedidos
 
+**Recurso experimental.** O Brisa usa o Codex CLI autenticado com o ChatGPT para transcrever frases via `app-server` e `localAudio`. A disponibilidade depende do CLI, da conta e do modelo. Não há download de modelo local ou transcrição alternativa. Se o áudio falhar, use texto. O app não acessa tokens da sessão nem pede uma chave de API.
+
 1. Marque **Voz contínua ao iniciar** e clique em **Iniciar** com o campo vazio. Se já houver um pedido no campo, ele também será iniciado. Para usar apenas texto, desmarque a opção.
-2. Na primeira vez, confirme o download de cerca de 60 MB. O Brisa verifica os hashes SHA-256 do [whisper.cpp para Windows x64](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3) e do [modelo Whisper Base Q5](https://huggingface.co/ggerganov/whisper.cpp). Eles ficam em `%LOCALAPPDATA%\Brisa\whisper-183-base`. Não é preciso instalar Python.
+2. Para conferir a compatibilidade antes de usar o microfone, clique em **Testar voz** com a escuta desligada. O Brisa envia ao Codex uma frase sintética sobre a calculadora, sem controlar o computador. Essa consulta consome uso do plano. O teste de visão (**Verificar**) é separado.
 3. Quando aparecer **Ouvindo**, fale um pedido curto, faça uma pausa e confira o que foi entendido. A barra mostra o volume do microfone padrão. Se ela não se mover, verifique a entrada padrão e a permissão para aplicativos da área de trabalho em Configurações do Windows > Privacidade > Microfone.
 4. Para mudar uma tarefa enquanto ela está sendo executada, comece a falar. O início de fala detectado cancela a tarefa e a frase final inicia a próxima. Ações já aplicadas não são desfeitas. No modo automático, não há confirmação antes de executar. Evite conversas paralelas, vídeos e ambientes ruidosos.
 5. Diga **cancelar** para parar a tarefa sem desligar a escuta. Diga **desligar microfone**, clique em **Parar voz** ou pressione **F9** para encerrar. Prefira F9 quando precisar parar imediatamente. A escuta permanece ativa entre pedidos, inclusive durante a análise da tela.
 
-O Whisper processa cada frase localmente em um WAV temporário na pasta do modelo. O Brisa apaga o WAV após transcrever. Uma falha abrupta pode deixar arquivos nessa pasta. O Codex recebe texto e capturas de tela por tarefa. A conversa não usa o ditado do Windows nem exige acesso à API Realtime. **Falar respostas** usa a voz SAPI padrão do Windows para ler a resposta da IA. A transcrição pausa durante essa leitura para evitar eco. Use F9 para interromper a reprodução. **Nova conversa** limpa o contexto recente. **Verificar** testa a visão do Codex, sem testar o microfone.
+Com a voz ativa, trechos detectados pelo microfone padrão (inclusive vozes ao redor) são enviados ao Codex após uma pausa ou com até 25 segundos. Cada frase é uma consulta. O Brisa cria um WAV em uma pasta temporária e tenta apagá-lo ao concluir ou interromper. Uma falha abrupta pode deixar arquivos em `%TEMP%`. A tarefa usa também texto e capturas do monitor principal. O tempo de resposta depende da rede e do modelo.
+
+**Falar respostas** usa a voz SAPI padrão do Windows para ler a resposta da IA. A transcrição pausa durante essa leitura para evitar eco. Use F9 para interromper a reprodução. **Nova conversa** limpa o contexto recente. **Verificar** testa a visão do Codex, sem testar o microfone.
 
 O modo automático envia ao Codex a imagem do monitor principal, o pedido e os passos anteriores a cada consulta. Pode combinar foco e digitação, buscar texto, criar uma nota e abrir alguns aplicativos diretamente. O atalho de navegador abre a página do Google. Outros aplicativos dependem da interface visível. A latência varia com a rede, o modelo e o número de consultas.
 
@@ -39,7 +43,7 @@ O modo automático envia ao Codex a imagem do monitor principal, o pedido e os p
 Os binários não têm assinatura digital. Confira a origem do download e compare o SHA-256 com o valor correspondente em `SHA256SUMS.txt` da mesma release. Exemplo no PowerShell, dentro da pasta de downloads:
 
 ```powershell
-Get-FileHash .\Brisa-0.3.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Brisa-0.3.1-win-x64.zip -Algorithm SHA256
 ```
 
 O hash verifica a integridade do arquivo. Ele não identifica o autor do software. Não desative as proteções do Windows para executar o Brisa.
@@ -48,7 +52,7 @@ O hash verifica a integridade do arquivo. Ele não identifica o autor do softwar
 
 - Windows 10 ou 11 x64 com .NET Framework 4.8.
 - Para recursos de IA, internet, [Codex CLI oficial](https://developers.openai.com/codex/cli/) instalado no Windows e uma conta do ChatGPT com acesso ao Codex. O uso está sujeito aos limites e políticas da conta.
-- Para voz, microfone, saída de áudio e internet para baixar o modelo no primeiro uso.
+- Para voz, microfone, saída de áudio e Codex com suporte à entrada de áudio.
 
 **Já usa o aplicativo Codex para Windows?** Clique primeiro em **Verificar**. O Brisa procura o executável de linha de comando incluído em instalações compatíveis do Codex, inclusive da Microsoft Store. Se aparecer um pedido de login, use **Conectar**. A sessão do aplicativo pode ser diferente da disponível para o CLI.
 
@@ -80,7 +84,7 @@ O controle permite cliques simples, duplos e direitos, rolagem, teclas seleciona
 
 ## Dados, segurança e limites
 
-**Iniciar envia o monitor principal inteiro**, inclusive o que aparece fora da janela ativa. A cada etapa, o Codex recebe a imagem, o pedido e o histórico de ações da tarefa. Isso vale também para o modo de orientação. O áudio fica no computador.
+**Iniciar envia o monitor principal inteiro**, inclusive o que aparece fora da janela ativa. A cada etapa, o Codex recebe a imagem, o pedido e o histórico de ações da tarefa. Isso vale também para o modo de orientação. Com voz ativa, as frases também são enviadas ao Codex.
 
 O Brisa cria uma pasta temporária por consulta para o JPEG, o esquema JSON e a resposta. Tenta removê-la ao concluir ou cancelar. Um encerramento abrupto pode deixar arquivos em `%TEMP%`. O CLI é chamado em modo efêmero, com sandbox de leitura. Consulte o [guia de privacidade](LEIA-ME.md#privacidade-e-limites) e as políticas da sua conta.
 
@@ -107,13 +111,14 @@ cd brisa
 .\Brisa.exe
 ```
 
-O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.3.0`. Os arquivos ficam em `dist\0.3.0\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
+O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.3.1`. Os arquivos ficam em `dist\0.3.1\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
 
 | Arquivo | Responsabilidade |
 | --- | --- |
 | [App.cs](App.cs) | Interface, marcadores, aprovação e cancelamento. |
 | [Brain.cs](Brain.cs) | Login, integração com Codex, esquema e validação das ações. |
-| [Voice.cs](Voice.cs) | Microfone, reconhecimento de voz offline e leitura das respostas. |
+| [Voice.cs](Voice.cs) | Microfone, detecção de fala e leitura de respostas. |
+| [CodexAudio.cs](CodexAudio.cs) | Comunicação com o Codex para transcrição. |
 | [Auto.cs](Auto.cs) | Validação e execução de ações automáticas. |
 | [Desktop.cs](Desktop.cs) | Captura, coordenadas, verificação de foco e entrada do Windows. |
 | [Tests.cs](Tests.cs) | Testes de autenticação simulada, validação, coordenadas e estrutura nativa x64. |
