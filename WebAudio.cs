@@ -29,15 +29,14 @@ sealed class WebAudio : IDisposable {
             peer.onconnectionstatechange=()=>send('peer:'+peer.connectionState);
             peer.ontrack=e=>{
                 send('peer-track');
-                const meter=context.createAnalyser();
-                context.createMediaStreamSource(e.streams[0]).connect(meter);
-                const samples=new Float32Array(meter.fftSize);
-                const timer=setInterval(()=>{
-                    meter.getFloatTimeDomainData(samples);
-                    if(samples.some(n=>Math.abs(n)>0.005)){
-                        clearInterval(timer);send('received');
+                const timer=setInterval(async()=>{
+                    const stats=await peer.getStats();
+                    for(const report of stats.values()) {
+                        if(report.type==='inbound-rtp' && report.kind==='audio' && report.packetsReceived>0 && report.totalAudioEnergy>0) {
+                            clearInterval(timer);send('received');
+                        }
                     }
-                },50);
+                },200);
             };
             while(pc.iceGatheringState!=='complete') await new Promise(r=>setTimeout(r,50));
             await peer.setRemoteDescription(pc.localDescription);
@@ -64,7 +63,7 @@ sealed class WebAudio : IDisposable {
             loader=path;
         }
         var profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Brisa","WebView2");
-        var options=new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+        var options=new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling");
         var env=await CoreWebView2Environment.CreateAsync(null,profile,options);
         token.ThrowIfCancellationRequested();
         controller=await env.CreateCoreWebView2ControllerAsync(handle);
