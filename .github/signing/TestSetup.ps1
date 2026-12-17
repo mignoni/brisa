@@ -1,6 +1,6 @@
 # Test the Windows setup with a local stub. Never contact GitHub or print secret data.
 $ErrorActionPreference = 'Stop'
-$script:captured = @{}
+$captured = @{}
 function gh {
     if ($args[0] -eq 'api') {
         if ($args[1].Contains('environments?')) { return '{"total_count":0,"environments":[]}' }
@@ -16,13 +16,13 @@ function gh {
     }
     if ($args[1] -eq 'list') { return '[]' }
     if ($args[1] -ne 'set') { throw 'Unexpected GitHub call' }
-    $script:captured[$args[2]] = ($input | Out-String).Trim()
+    $captured[$args[2]] = ($input | Out-String).Trim()
 }
 $global:LASTEXITCODE = 0
 $null = & "$PSScriptRoot/../../scripts/New-BrisaSigner.ps1" -TestOnly
 $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new(
-    [Convert]::FromBase64String($script:captured.BRISA_SIGN_PFX),
-    $script:captured.BRISA_SIGN_PASSWORD,
+    [Convert]::FromBase64String($captured.BRISA_SIGN_PFX),
+    $captured.BRISA_SIGN_PASSWORD,
     [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
 try {
     if (!$cert.HasPrivateKey -or $cert.Subject -ne 'CN=Brisa - Mignoni' -or $cert.PublicKey.Key.KeySize -ne 3072) { throw 'Invalid test identity' }
