@@ -115,9 +115,11 @@ class Brisa : Form {
         });
         ActionButton("Testar guia",187,135,delegate { Run(true); });
         ActionButton("Iniciar",333,206,delegate { Run(false); },true);
+        var note=ActionButton("Abrir Bloco de Notas e inserir o texto acima  •  sem F8",27,512,delegate { WriteNote(); });
+        note.Top=396;
         result.Multiline=true; result.ReadOnly=true; result.ScrollBars=ScrollBars.Vertical;
         result.BorderStyle=BorderStyle.None; result.BackColor=BackColor;
-        Put(result,27,411,512,132,"Abra o aplicativo desejado antes de iniciar.\r\n\r\nExperimente “Onde clico para mudar a fonte?” ou desmarque Só orientar e peça “Digite Bom dia no campo ativo”.");
+        Put(result,27,451,512,102,"Abra o aplicativo desejado antes de iniciar.\r\n\r\nExperimente “Onde clico para mudar a fonte?” ou desmarque Só orientar e peça “Digite Bom dia no campo ativo”.");
         float scale;
         using(var g=CreateGraphics()) scale=g.DpiX/96f;
         scale=Math.Min(scale,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-55)/565f,(Screen.PrimaryScreen.WorkingArea.Width-24)/566f));
@@ -138,6 +140,25 @@ class Brisa : Form {
         try {
             using(token.Register(()=>pending.TrySetCanceled())) await pending.Task;
         } finally { pending=null; }
+    }
+    async void WriteNote() {
+        if(busy) return;
+        var handle=Handle;
+        busy=true;
+        session=new CancellationTokenSource();
+        try {
+            if(!Desktop.RegisterHotKey(handle,2,0x4000,120))
+                throw new InvalidDataException("F9 indisponível. Feche o programa que usa esse atalho.");
+            result.Text="Abrindo o Bloco de Notas… F9 cancela antes da inserção.";
+            await Note.Write(prompt.Text,session.Token);
+            result.Text="Texto inserido no Bloco de Notas. A nota não foi salva pelo Brisa.";
+        } catch(OperationCanceledException) { result.Text="Nota cancelada."; }
+        catch(InvalidDataException ex) { result.Text=ex.Message; }
+        catch(Exception) { result.Text="Confira se o Bloco de Notas está instalado e se abriu em uma janela vazia."; }
+        finally {
+            Desktop.UnregisterHotKey(handle,2);
+            session.Dispose(); session=null; busy=false;
+        }
     }
     async void Account(bool login) {
         if(busy) return;

@@ -24,7 +24,32 @@ class Tests {
             Assert(Codex.DesktopCli(root.FullName)==app);
         } finally { root.Delete(true); }
     }
-    static void Main() {
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr h,int msg,int count,System.Text.StringBuilder text);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string cls,string name);
+
+    static void TestNotepad() {
+        var app=new System.Windows.Forms.Form();
+        Exception error=null;
+        app.Shown+=async delegate {
+            try {
+                const string sample="Olá, eu sou o Brisa!\r\nAção & teste.";
+                await Note.Write(sample,System.Threading.CancellationToken.None);
+                var edit=FindWindowEx(Desktop.GetForegroundWindow(),IntPtr.Zero,"Edit",null);
+                var actual=new System.Text.StringBuilder(256);
+                SendMessage(edit,13,256,actual);
+                Assert(actual.ToString()==sample);
+                Console.WriteLine("Notepad text verified");
+            } catch(Exception e) { error=e; }
+            finally { app.Close(); }
+        };
+        System.Windows.Forms.Application.Run(app);
+        if(error!=null) throw error;
+    }
+    [STAThread]
+    static void Main(string[] args) {
+        if(args.Length==1 && args[0]=="--notepad") { TestNotepad(); return; }
         TestDiscovery();
         Assert(Marshal.SizeOf(typeof(Desktop).GetNestedType("Input",System.Reflection.BindingFlags.NonPublic))==40);
         var step=new Step{action="type",message="Olá",value="ação",x=1000,y=1000};

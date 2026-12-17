@@ -9,6 +9,14 @@ O Brisa é um assistente experimental para Windows x64. Você escreve ou dita um
 
 **Comece com “Só orientar” ativado.** Para experimentar o controle, desmarque essa opção e revise cada ação antes de apertar F8. O programa é independente e não é um produto oficial da OpenAI.
 
+## Criar uma nota sem F8
+
+1. No campo do pedido, escreva ou dite somente o texto da nota, por exemplo “Olá, eu sou o Brisa!”.
+2. Clique em **Abrir Bloco de Notas e inserir o texto acima**. Esse botão funciona de forma independente de **Iniciar** e do modo **Só orientar**.
+3. Deixe a nova janela em foco. O Brisa insere o texto literalmente, sem usar o Codex, capturar a tela ou salvar um arquivo. Use F9 para cancelar antes da inserção e Ctrl+Z no editor para desfazê-la.
+
+Se o Bloco de Notas restaurar um documento ou abrir uma aba em uma janela existente, o Brisa não insere texto. Configure o editor para abrir uma nova janela vazia. As ações propostas pela IA continuam exigindo F8.
+
 ## Download e instalação
 
 1. Em [Releases](https://github.com/mignoni/brisa/releases), abra a versão desejada. As versões 0.x são experimentais e aparecem como *Pre-release*.

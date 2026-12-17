@@ -2,6 +2,14 @@
 
 Requer Windows 10 ou 11 x64 com .NET Framework 4.8. Para gerar o programa e executar os testes, rode compilar.cmd no Prompt de Comando dentro da pasta do projeto. Abra Brisa.exe como usuário comum. O executável gerado localmente não tem assinatura digital.
 
+## Criar uma nota sem F8
+
+1. No campo do pedido, escreva ou dite somente o texto da nota, por exemplo “Olá, eu sou o Brisa!”.
+2. Clique em **Abrir Bloco de Notas e inserir o texto acima**. Esse botão funciona de forma independente de **Iniciar** e do modo **Só orientar**.
+3. Deixe a nova janela em foco. O Brisa insere o texto literalmente, sem usar o Codex, capturar a tela ou salvar um arquivo. Use F9 para cancelar antes da inserção e Ctrl+Z no editor para desfazê-la.
+
+Se o Bloco de Notas restaurar um documento ou abrir uma aba em uma janela existente, o Brisa não insere texto. Configure o editor para abrir uma nova janela vazia. As ações propostas pela IA continuam exigindo F8.
+
 ## Conectar com o ChatGPT
 
 1. Se já usa o aplicativo Codex, tente **Verificar**. O Brisa procura o CLI no PATH, nas pastas padrão do npm e do usuário e nos recursos do aplicativo Codex, inclusive o pacote OpenAI.Codex da Microsoft Store. Se o CLI estiver indisponível, instale a versão atual do [Codex CLI oficial](https://developers.openai.com/codex/cli/) no Windows, fora do WSL. Exemplo com Node.js LTS e npm no PowerShell, como usuário comum:
