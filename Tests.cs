@@ -87,7 +87,7 @@ class Tests {
                         target.Activate(); field.Focus();
                         if(trial==1) PostMessage(app.Handle,786,2,0);
                         for(int i=0;i<150 && !app.Visible;i++) await Task.Delay(100);
-                        Console.WriteLine(boxes.Single(x=>x.ReadOnly).Text);
+                        Console.WriteLine("Result: "+boxes.Single(x=>x.ReadOnly).Text+" Field: "+field.Text);
                         Assert(app.Visible && field.Text==(trial==0?"Olá Brisa!":""));
                     }
                     Console.WriteLine("Auto and cancel verified");
@@ -99,8 +99,8 @@ class Tests {
         if(error!=null) throw error;
     }
     static void ModelFixture() {
-        string task=Console.In.ReadToEnd();
-        string value=task.Contains("Brisa!")?"":task.Contains("Olá ")?"Brisa!":"Olá ";
+        string task=new StreamReader(Console.OpenStandardInput(),System.Text.Encoding.UTF8).ReadToEnd();
+        string value=task.Contains("Brisa!")?"":task.Contains("\"action\":\"type\"")?"Brisa!":"Olá ";
         var s=new Step { action=value==""?"done":"type",message="Teste",value=value };
         File.WriteAllText("reply.json",Brain.Json(new Automatic { step=s,safe=true }));
     }
