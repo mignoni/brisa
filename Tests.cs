@@ -7,7 +7,25 @@ class Tests {
         try { check(); } catch(InvalidDataException) { return; }
         throw new Exception("Aceitou ação inválida");
     }
+    static void TestDiscovery() {
+        var root=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")));
+        try {
+            Assert(Codex.FindCli(root.FullName)==null);
+            foreach(var sub in new[]{"bin","codex"}) {
+                var exe=Path.Combine(root.FullName,@"node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc".Replace('\\',Path.DirectorySeparatorChar),sub,"codex.exe");
+                Directory.CreateDirectory(Path.GetDirectoryName(exe));
+                File.WriteAllText(exe,"");
+                Assert(Codex.FindCli(root.FullName)==exe);
+                File.Delete(exe);
+            }
+            var app=Path.Combine(root.FullName,@"app\resources\codex.exe".Replace('\\',Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(app));
+            File.WriteAllText(app,"");
+            Assert(Codex.DesktopCli(root.FullName)==app);
+        } finally { root.Delete(true); }
+    }
     static void Main() {
+        TestDiscovery();
         Assert(Marshal.SizeOf(typeof(Desktop).GetNestedType("Input",System.Reflection.BindingFlags.NonPublic))==40);
         var step=new Step{action="type",message="Olá",value="ação",x=1000,y=1000};
         Assert(Codex.AuthenticationFailed("unexpected status 401 Unauthorized"));

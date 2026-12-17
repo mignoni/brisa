@@ -4,7 +4,7 @@ Requer Windows 10 ou 11 x64 com .NET Framework 4.8. Para gerar o programa e exec
 
 ## Conectar com o ChatGPT
 
-1. Instale a versão atual do [Codex CLI oficial](https://developers.openai.com/codex/cli/) no Windows, fora do WSL. Exemplo com Node.js LTS e npm no PowerShell, como usuário comum:
+1. Se já usa o aplicativo Codex, tente **Verificar**. O Brisa procura o CLI no PATH, nas pastas padrão do npm e do usuário e nos recursos do aplicativo Codex, inclusive o pacote OpenAI.Codex da Microsoft Store. Se o CLI estiver indisponível, instale a versão atual do [Codex CLI oficial](https://developers.openai.com/codex/cli/) no Windows, fora do WSL. Exemplo com Node.js LTS e npm no PowerShell, como usuário comum:
 
    ```powershell
    npm install -g @openai/codex@latest

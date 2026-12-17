@@ -30,7 +30,9 @@ O hash verifica a integridade do arquivo. Ele não identifica o autor do softwar
 - Para recursos de IA, internet, [Codex CLI oficial](https://developers.openai.com/codex/cli/) instalado no Windows e uma conta do ChatGPT com acesso ao Codex. O uso está sujeito aos limites e políticas da conta.
 - Para ditar, microfone e ditado do Windows habilitado no idioma desejado.
 
-Uma opção de instalação, com Node.js LTS e npm disponíveis no PowerShell:
+**Já usa o aplicativo Codex para Windows?** Clique primeiro em **Verificar**. O Brisa procura o executável de linha de comando incluído em instalações compatíveis do Codex, inclusive da Microsoft Store. Se aparecer um pedido de login, use **Conectar**. A sessão do aplicativo pode ser diferente da disponível para o CLI.
+
+Se o Brisa não encontrar um CLI compatível, instale-o separadamente. Com Node.js LTS e npm disponíveis no PowerShell:
 
 ```powershell
 npm install -g @openai/codex@latest
@@ -77,7 +79,7 @@ O modelo pode interpretar mal a interface ou seguir instruções exibidas por te
 
 | Sintoma | O que verificar |
 | --- | --- |
-| Codex CLI não encontrado | Instale no Windows fora do WSL e reinicie o Brisa. Em instalações personalizadas, configure `BRISA_CODEX_EXE` com o caminho completo do binário oficial `codex.exe`. |
+| Codex CLI não encontrado | Confira se o aplicativo inclui o CLI ou instale o CLI no Windows fora do WSL e reinicie o Brisa. Em instalações personalizadas, configure `BRISA_CODEX_EXE` com o caminho completo do binário oficial `codex.exe`. |
 | Sessão recusada ou expirada | Use **Conectar**, conclua o login e repita **Verificar**. Se o CLI usa uma chave, consulte o [guia](LEIA-ME.md) antes de trocar a sessão. |
 | Opção de execução desconhecida | Atualize o Codex CLI e confira a versão com `codex --version`. |
 | F8 ou F9 indisponível | Feche programas que registram os mesmos atalhos globais. |
