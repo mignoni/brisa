@@ -9,6 +9,16 @@ if (!$TestOnly -and (Get-Command gh).CommandType -ne "Application") { throw "Use
 $repo = 'mignoni/brisa'
 $environment = 'brisa-signing'
 $api = "repos/$repo/environments/$environment"
+$list = gh api "repos/$repo/environments?per_page=100" | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $null -eq $list.total_count -or $list.total_count -gt 100) {
+    throw 'Nao foi possivel confirmar os ambientes existentes.'
+}
+if ($environment -notin $list.environments.name) {
+    $null = gh api -X PUT $api -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+    if ($LASTEXITCODE -ne 0) { throw 'Sem permissao para criar o ambiente.' }
+    $null = gh api -X POST "$api/deployment-branch-policies" -f 'name=v*' -f 'type=tag'
+    if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel restringir a tags v*. Nenhum secret foi enviado.' }
+}
 $settings = gh api $api | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or !$settings.deployment_branch_policy.custom_branch_policies) {
     throw 'Configure o ambiente brisa-signing com acesso limitado a tags v*.'
@@ -21,6 +31,9 @@ $existing = gh secret list --repo $repo --env $environment --json name | Convert
 if ($LASTEXITCODE -ne 0) { throw 'Sem acesso aos secrets do ambiente.' }
 if (!$Thumbprint -and ($existing.name -match '^BRISA_SIGN_')) { throw 'Existem secrets de assinatura. Verifique antes de substituir a chave.' }
 $subject = 'CN=Brisa - Mignoni'
+$folder = if ($TestOnly) { $env:RUNNER_TEMP } else { $HOME }
+$public = Join-Path $folder 'Brisa-CodeSigning.cer'
+if (!$Thumbprint -and (Test-Path $public)) { throw 'Ja existe um certificado publico. Confira o Thumbprint antes de retomar.' }
 if ($Thumbprint) {
     if ($Thumbprint -notmatch '^[a-fA-F0-9]{40}$') { throw 'Thumbprint invalido.' }
     $cert = Get-Item "Cert:\CurrentUser\My\$Thumbprint"
@@ -28,8 +41,6 @@ if ($Thumbprint) {
 } else {
     $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $subject -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyExportPolicy Exportable -KeyUsage DigitalSignature -NotAfter (Get-Date).AddYears(3) -CertStoreLocation Cert:\CurrentUser\My
 }
-$folder = if ($TestOnly) { $env:RUNNER_TEMP } else { $HOME }
-$public = Join-Path $folder 'Brisa-CodeSigning.cer'
 if ((Test-Path $public) -and (Get-FileHash $public).Hash -ne $cert.GetCertHashString('SHA256')) { throw 'Ja existe outro certificado publico neste caminho.' }
 [IO.File]::WriteAllBytes($public, $cert.RawData)
 Write-Host "Certificado publico: $public"

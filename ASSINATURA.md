@@ -6,7 +6,7 @@ A assinatura é autoassinada. O nome “Brisa - Mignoni” foi escolhido pelo pr
 
 ## Configuração única para o proprietário do repositório
 
-Para usar uma chave criada no seu próprio Windows, instale o PowerShell 7.2 ou superior, Git e GitHub CLI. Entre no GitHub CLI com a conta que administra o repositório. O script exige um ambiente existente chamado `brisa-signing` com uma única regra de implantação para **tags** `v*`. Ele não cria nem altera políticas de acesso. Proteja também a criação de tags e as alterações de workflows. Quem puder executar workflows com esses secrets pode usar a chave para assinar outros programas. Considere exigir aprovação dos deployments.
+Para usar uma chave criada no seu próprio Windows, instale o PowerShell 7.2 ou superior, Git e GitHub CLI. Entre no GitHub CLI com a conta que administra o repositório. O script cria o ambiente `brisa-signing` se ele ainda não existir e restringe o acesso a **tags** `v*`. Se já existir, o script só prossegue se essa for a única regra de implantação. Ele não altera ambientes existentes. Proteja também a criação de tags e as alterações de workflows. Quem puder executar workflows com esses secrets pode usar a chave para assinar outros programas. Considere exigir aprovação dos deployments.
 
 No PowerShell 7, dentro do repositório atualizado, confira o script antes de rodar.
 

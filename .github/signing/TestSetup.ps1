@@ -3,6 +3,12 @@ $ErrorActionPreference = 'Stop'
 $script:captured = @{}
 function gh {
     if ($args[0] -eq 'api') {
+        if ($args[1].Contains('environments?')) { return '{"total_count":0,"environments":[]}' }
+        if ($args[1] -eq '-X') {
+            if ($args[2] -eq 'PUT' -and $args -contains 'deployment_branch_policy[custom_branch_policies]=true') { return }
+            if ($args[2] -eq 'POST' -and $args -contains 'type=tag' -and $args -contains 'name=v*') { return }
+            throw 'Unexpected deployment policy'
+        }
         if ($args[1].EndsWith('/deployment-branch-policies')) {
             return '{"total_count":1,"branch_policies":[{"name":"v*","type":"tag"}]}'
         }
