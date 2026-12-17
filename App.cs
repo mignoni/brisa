@@ -114,17 +114,18 @@ class Brisa : Form {
         var check=ActionButton("Verificar",420,119,delegate { Account(false); });
         check.Top=223;
         Put(new Label(),26,251,260,25,"Use o login do navegador.");
-        Put(new Label(),26,282,518,55,"Voz envia áudio ao Codex. Iniciar envia a tela principal. No modo automático, confira o pedido antes de iniciar. F9 interrompe.");
-        var mic=ActionButton("Voz do Codex",27,149,delegate { Listen(); });
-        mode.SelectedIndexChanged+=delegate { mic.Text=mode.SelectedIndex==2?"Falar e iniciar":"Voz do Codex"; };
-        ActionButton("Testar guia",187,135,delegate { Run(true); });
-        ActionButton("Iniciar",333,206,delegate { Run(false); },true);
+        Put(continuous,27,278,220,29,"Voz contínua ao iniciar").Checked=true;
+        Put(level,265,285,270,12,"");
+        Put(new Label(),27,310,516,28,"Áudio local. Cada pedido envia o texto e a tela ao Codex.");
+        stop=ActionButton("Parar voz • F9",27,149,delegate { StopAll(); });
+        stop.Enabled=false;
+        ActionButton("Testar guia",187,135,delegate { if(listening==null) Run(true); });
+        ActionButton("Iniciar",333,206,delegate { StartClicked(); },true);
         var clear=ActionButton("Nova conversa",27,180,delegate {
-            if(!busy) { conversation=""; prompt.Clear(); result.Text="Pronto para outro pedido."; prompt.Focus(); }
+            if(!busy) { turn++; queued=null; previousRequest=conversation=""; prompt.Clear(); result.Text="Pronto para outro pedido."; prompt.Focus(); }
         });
         clear.Top=396;
-        var guidance=Put(new Label(),217,399,324,46,"A voz preenche o pedido. Confira o texto e clique em Iniciar.");
-        mode.SelectedIndexChanged+=delegate { guidance.Text=mode.SelectedIndex==2?"Falar e iniciar executa após a pausa. F9 cancela.":"A voz preenche o pedido. Confira o texto e clique em Iniciar."; };
+        Put(status,217,399,324,46,"Microfone desligado");
         result.Multiline=true; result.ReadOnly=true; result.ScrollBars=ScrollBars.Vertical;
         result.BorderStyle=BorderStyle.None; result.BackColor=BackColor;
         Put(result,27,451,512,102,"Experimente no modo Automático: abra a Calculadora e calcule 25 vezes 8. Use apenas em tarefas de baixo risco.");
@@ -134,11 +135,11 @@ class Brisa : Form {
         Scale(new SizeF(scale,scale));
         Font=new Font("Segoe UI",15*scale,GraphicsUnit.Pixel);
         Controls[0].Font=new Font("Segoe UI",32*scale,FontStyle.Bold,GraphicsUnit.Pixel);
-        FormClosing+=delegate { if(session!=null) session.Cancel(); };
+        FormClosing+=delegate { StopAll(); };
     }
     protected override void WndProc(ref Message m) {
-        if(m.Msg==0x312 && session!=null) {
-            if(m.WParam.ToInt32()==2) session.Cancel();
+        if(m.Msg==0x312) {
+            if(m.WParam.ToInt32()==2) StopAll();
             if(m.WParam.ToInt32()==1 && pending!=null) pending.TrySetResult(true);
         }
         base.WndProc(ref m);
@@ -149,32 +150,95 @@ class Brisa : Form {
             using(token.Register(()=>pending.TrySetCanceled())) await pending.Task;
         } finally { pending=null; }
     }
-    async void Listen() {
+    CancellationTokenSource listening;
+    volatile bool playing;
+    bool ready;
+    string queued,previousRequest="";
+    int turn;
+    readonly CheckBox continuous=new CheckBox();
+    readonly Label status=new Label();
+    readonly ProgressBar level=new ProgressBar();
+    Button stop;
+    void StopAll() {
+        turn++; queued=null;
+        if(listening!=null) listening.Cancel();
+        if(session!=null) session.Cancel();
+    }
+    void StartClicked() {
         if(busy) return;
+        if(!continuous.Checked || ready) {
+            if(!String.IsNullOrWhiteSpace(prompt.Text)) Run(false);
+            else if(!ready) result.Text="Digite um pedido ou marque Voz contínua.";
+            return;
+        }
+        if(listening==null) Listen();
+    }
+    async void Listen() {
+        if(!Voice.Installed && MessageBox.Show(this,
+            "Baixar o Vosk e o modelo em português (cerca de 45 MB) do PyPI e da Alpha Cephei? O áudio fica no computador. Cada pedido reconhecido envia texto e tela ao Codex. Use F9 para desligar.",
+            "Configurar voz contínua",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes) {
+            continuous.Checked=false; return;
+        }
         var handle=Handle;
-        busy=true;
-        bool automatic=mode.SelectedIndex==2, launch=false;
-        mode.Enabled=false;
-        session=new CancellationTokenSource(TimeSpan.FromSeconds(50));
+        if(!Desktop.RegisterHotKey(handle,2,0x4000,120)) { result.Text="F9 indisponível. Libere o atalho e tente novamente."; return; }
+        var life=listening=new CancellationTokenSource();
+        var token=life.Token;
+        continuous.Enabled=false; stop.Enabled=true;
+        string failure=null;
         try {
-            if(!Desktop.RegisterHotKey(handle,2,0x4000,120)) throw new InvalidDataException("F9 indisponível.");
-            var token=session.Token;
-            result.Text="Conectando ao áudio do Codex… F9 cancela.";
-            var cli=await Task.Run(()=>new Codex());
-            await cli.Verify(token);
-            using(var voice=new Voice(cli,token)) {
-                prompt.Text=await voice.Listen(()=>result.Text="Ouvindo… Fale uma frase e faça uma pausa. F9 cancela.");
-                result.Text="Microfone desligado. Confira a transcrição e clique em Iniciar.";
+            status.Text=Voice.Installed?"Preparando voz…":"Baixando voz…";
+            await Task.Run(()=>Voice.Install(token),token);
+            token.ThrowIfCancellationRequested();
+            status.Text="Abrindo microfone…";
+            var context=SynchronizationContext.Current;
+            await Task.Run(()=>Voice.Listen((peak,text,final)=>context.Post(_=>{
+                if(life!=listening || token.IsCancellationRequested || IsDisposed) return;
+                if(!ready) {
+                    ready=true;
+                    result.Text="Ouvindo. Fale um pedido. Diga “cancelar” para parar a tarefa ou pressione F9 para desligar.";
+                    if(!String.IsNullOrWhiteSpace(prompt.Text)) Run(false);
+                }
+                level.Value=peak;
+                Heard(text,final);
+            },null),()=>playing,token),token);
+        } catch(Exception ex) {
+            if(!token.IsCancellationRequested) failure=ex is InvalidDataException?ex.Message:
+                "Falha ao preparar voz ("+ex.GetType().Name+"). Confira a rede e o microfone. Desmarque Voz contínua para usar texto.";
+        } finally {
+            StopAll();
+            Desktop.UnregisterHotKey(handle,2);
+            ready=false; listening=null; life.Dispose();
+            if(!IsDisposed) {
+                level.Value=0; continuous.Enabled=true; stop.Enabled=false;
+                status.Text="Microfone desligado";
+                result.Text=failure??"Escuta encerrada. Clique em Iniciar para ouvir novamente.";
             }
-            if(automatic) {
-                result.Text="Vou executar o pedido acima em 2 segundos. F9 cancela.";
-                await Task.Delay(2000,token);
-                launch=true;
-            }
-        } catch(InvalidDataException ex) { result.Text=ex.Message; }
-        catch(Exception) { result.Text=session.IsCancellationRequested?"Voz interrompida ou sem transcrição em 50 segundos.":"A voz experimental do Codex falhou. Tente atualizar o CLI ou use texto."; }
-        finally { Desktop.UnregisterHotKey(handle,2); session.Dispose(); session=null; busy=false; mode.Enabled=true; }
-        if(launch && !IsDisposed) Run(false);
+        }
+    }
+    internal async void Heard(string text,bool final) {
+        if(playing || IsDisposed) return;
+        if(text=="") { status.Text="Ouvindo • F9 desliga"; return; }
+        status.Text="Ouvindo: "+text;
+        if(!final && text==queued) return;
+        int current=++turn;
+        queued=null;
+        if(session!=null) session.Cancel();
+        if(!final) return;
+        if(Voice.StopWord(text)) {
+            previousRequest=conversation="";
+            prompt.Clear();
+            result.Text="Tarefa cancelada. Ouvindo o próximo pedido.";
+            return;
+        }
+        if(text=="encerrar conversa" || text=="desligar microfone") { StopAll(); return; }
+        queued=text;
+        prompt.Text=text;
+        result.Text="Reconhecido: "+text+" • F9 cancela";
+        await Task.Delay(650);
+        while(current==turn && busy && !IsDisposed) await Task.Delay(30);
+        if(current!=turn || IsDisposed || queued==null) return;
+        queued=null;
+        Run(false);
     }
     async Task Answer(Codex cli,string message,CancellationToken token) {
         result.Text=message;
@@ -182,14 +246,15 @@ class Brisa : Form {
         if(!speak.Checked) return;
         using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(token)) {
             timeout.CancelAfter(TimeSpan.FromSeconds(35));
-            try {
-                using(var voice=new Voice(cli,timeout.Token)) await voice.Speak(message);
-            } catch(Exception) {
-                if(!token.IsCancellationRequested) result.Text=message+"\r\nÁudio do Codex indisponível.";
-            }
+            playing=true;
+            status.Text="Falando • F9 para";
+            try { await Task.Run(()=>Voice.Speak(message,timeout.Token),timeout.Token); }
+            catch(Exception) { if(!token.IsCancellationRequested) result.Text=message+"\r\nVoz de saída indisponível."; }
+            finally { playing=false; status.Text=ready?"Ouvindo • F9 desliga":"Microfone desligado"; }
         }
     }
     async void Account(bool login) {
+        if(listening!=null) { result.Text="Desligue a voz com F9 antes de verificar a conta."; return; }
         if(busy) return;
         busy=true;
         session=new CancellationTokenSource(TimeSpan.FromMinutes(3));
@@ -217,6 +282,10 @@ class Brisa : Form {
         bool readOnly=mode.SelectedIndex==0;
         bool auto=!demo && mode.SelectedIndex==2;
         if(auto && conversation!="") task=conversation+"\nResposta do usuário: "+task;
+        else if(ready && previousRequest!="" && previousRequest!=task)
+            task="Contexto anterior, não repita ações: "+Brain.Json(previousRequest)+"\nPedido atual, substitui o anterior: "+task;
+        if(ready) previousRequest=prompt.Text.Trim();
+        conversation="";
         if(!demo && String.IsNullOrWhiteSpace(prompt.Text)) { result.Text="Digite ou dite seu pedido."; return; }
         busy=true;
         session=new CancellationTokenSource(TimeSpan.FromMinutes(5));
@@ -232,7 +301,7 @@ class Brisa : Form {
                 await cli.Verify(token);
                 token.ThrowIfCancellationRequested();
             }
-            if((!auto && !Desktop.RegisterHotKey(handle,1,0x4000,119)) || !Desktop.RegisterHotKey(handle,2,0x4000,120))
+            if((!auto && !Desktop.RegisterHotKey(handle,1,0x4000,119)) || (listening==null && !Desktop.RegisterHotKey(handle,2,0x4000,120)))
                 throw new InvalidDataException("F8 ou F9 indisponível. Feche outros programas que usam esses atalhos.");
             Hide();
             using(var hint=new Hint()) {
@@ -249,7 +318,7 @@ class Brisa : Form {
                         Desktop.Check(window,bounds,token);
                         if(auto) Automatic.Guard(window);
                         byte[] image=Desktop.Capture(bounds);
-                        hint.Present(bounds,"BRISA   /   Etapa "+i,"Analisando a tela…","F9   Parar e editar o pedido");
+                        hint.Present(bounds,"BRISA   /   Etapa "+i,"Analisando a tela…",ready?"Ouvindo • fale para mudar ou F9 para desligar":"F9   Parar e editar o pedido");
                         step=await cli.Ask(task,history,image,readOnly,token,auto);
                         Desktop.Check(window,bounds,token);
                     }
@@ -275,7 +344,7 @@ class Brisa : Form {
                         if(repeats>=2 || (repeats>0 && (step.action=="open" || step.action=="note" || step.action=="type")))
                             throw new InvalidDataException("Ação repetida. Confira a tela antes de continuar.");
                         last=signature;
-                        hint.Present(bounds,"BRISA   /   Automático",step.message,"F9   Parar",step.Pointer?(Point?)Desktop.Target(bounds,step):null);
+                        hint.Present(bounds,"BRISA   /   Automático",step.message,ready?"Ouvindo • F9 desliga":"F9   Parar",step.Pointer?(Point?)Desktop.Target(bounds,step):null);
                         await Task.Delay(240,token);
                         hint.Opacity=0;
                         await Task.Delay(45,token);
@@ -301,11 +370,11 @@ class Brisa : Form {
                 result.Text="Limite de ações atingido. Confira o resultado antes de continuar.";
             }
         } catch(OperationCanceledException) {
-            result.Text="Sessão interrompida ou tempo esgotado. Você pode editar o pedido e reiniciar.";
+            if(!ready) result.Text="Sessão interrompida ou tempo esgotado. Você pode editar o pedido e reiniciar.";
         } catch(InvalidDataException ex) { result.Text=ex.Message; }
         catch(Exception ex) { result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
         finally {
-            Desktop.UnregisterHotKey(handle,1); Desktop.UnregisterHotKey(handle,2);
+            Desktop.UnregisterHotKey(handle,1); if(listening==null) Desktop.UnregisterHotKey(handle,2);
             session.Dispose(); session=null; busy=false;
             if(!IsDisposed) { Show(); Activate(); prompt.Focus(); }
         }

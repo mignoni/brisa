@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using System.Net;
+using System.Security.Cryptography;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -8,7 +11,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-// WinMM only transports PCM. Recognition and synthesis use Codex realtime.
+// Mono PCM, 16 kHz, 16 bits.
 sealed class Microphone : IDisposable {
     [StructLayout(LayoutKind.Sequential,Pack=2)]
     struct Format { public ushort tag,channels; public uint rate,bytes; public ushort align,bits,extra; }
@@ -35,12 +38,12 @@ sealed class Microphone : IDisposable {
         if(error!=0) throw new InvalidDataException("Microfone indisponível. Confira o dispositivo padrão e a permissão de áudio do Windows.");
     }
     public Microphone() {
-        var fmt=new Format {tag=1,channels=1,rate=24000,bytes=48000,align=2,bits=16};
+        var fmt=new Format {tag=1,channels=1,rate=16000,bytes=32000,align=2,bits=16};
         Check(waveInOpen(out device,uint.MaxValue,ref fmt,IntPtr.Zero,IntPtr.Zero,0));
         try {
             for(int i=0;i<headers.Length;i++) {
-                var ptr=headers[i]=Marshal.AllocHGlobal(length+4800);
-                Marshal.StructureToPtr(new Header { data=IntPtr.Add(ptr,length),size=4800 },ptr,false);
+                var ptr=headers[i]=Marshal.AllocHGlobal(length+3200);
+                Marshal.StructureToPtr(new Header { data=IntPtr.Add(ptr,length),size=3200 },ptr,false);
                 Check(waveInPrepareHeader(device,ptr,length));
                 Check(waveInAddBuffer(device,ptr,length));
             }
@@ -67,121 +70,126 @@ sealed class Microphone : IDisposable {
 }
 
 sealed class Voice : IDisposable {
-    [DataContract] internal class Packet {
-        [DataMember] public object id;
-        [DataMember] public string method;
-        [DataMember] public Packet result,thread,error;
-        [DataMember(Name="params")] public Packet payload;
-        [DataMember] public string role,text,threadId;
-        [DataMember] public Packet audio;
-        [DataMember] public string data;
-        [DataMember] public int sampleRate,numChannels;
-    }
-    readonly Process server;
-    readonly StreamWriter writer;
-    readonly CancellationTokenRegistration stop;
-    readonly CancellationToken token;
-    string thread;
-    int seq;
-    const string Unavailable="Voz do Codex indisponível nesta sessão. Confira o login, a versão do CLI e o acesso ao Realtime. Use o campo de texto.";
-    public Voice(Codex cli,CancellationToken ct) {
-        token=ct;
+    const string RuntimeUrl="https://files.pythonhosted.org/packages/c0/4c/deb0861f7da9696f8a255f1731bb73e9412cca29c4b3888a3fcb2a930a59/vosk-0.3.45-py3-none-win_amd64.whl";
+    const string RuntimeHash="6994ddc68556c7e5730c3b6f6bad13320e3519b13ce3ed2aa25a86724e7c10ac";
+    const string ModelUrl="https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip";
+    const string ModelHash="6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7";
+    static readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Brisa","voz-045-pt03");
+    static string Library { get { return Path.Combine(root,"vosk","libvosk.dll"); } }
+    public static bool Installed { get { return File.Exists(Library) && File.Exists(Path.Combine(root,"vosk-model-small-pt-0.3","final.mdl")); } }
+    static async Task Fetch(string url,string hash,string dir,CancellationToken token) {
+        string zip=Path.Combine(dir,"download.zip");
+        using(var client=new WebClient())
+        using(token.Register(client.CancelAsync)) {
+            token.ThrowIfCancellationRequested();
+            await client.DownloadFileTaskAsync(new Uri(url),zip);
+        }
         token.ThrowIfCancellationRequested();
-        server=Process.Start(cli.StartInfo("app-server --disable shell_tool --disable apps --disable hooks -c web_search=disabled -c forced_login_method=chatgpt -c sandbox_mode=read-only -c approval_policy=never",Path.GetTempPath()));
-        server.BeginErrorReadLine();
-        writer=new StreamWriter(server.StandardInput.BaseStream,new UTF8Encoding(false)) { AutoFlush=true };
-        stop=ct.Register(Kill);
+        using(var sha=SHA256.Create())
+        using(var file=File.OpenRead(zip))
+            if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","").ToLowerInvariant()!=hash)
+                throw new InvalidDataException("O pacote de voz não passou na verificação SHA-256.");
+        ZipFile.ExtractToDirectory(zip,dir);
+        File.Delete(zip);
     }
-    void Kill() {
-        try { if(!server.HasExited) server.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {}
+    public static async Task Install(CancellationToken token) {
+        if(Installed) return;
+        ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
+        var dir=Directory.CreateDirectory(root+"-"+Guid.NewGuid().ToString("N")).FullName;
+        try {
+            await Fetch(RuntimeUrl,RuntimeHash,dir,token);
+            await Fetch(ModelUrl,ModelHash,dir,token);
+            token.ThrowIfCancellationRequested();
+            Directory.Move(dir,root);
+        } finally { if(Directory.Exists(dir)) Directory.Delete(dir,true); }
+    }
+    const CallingConvention C=CallingConvention.Cdecl;
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr LoadLibraryEx(string path,IntPtr file,int flags);
+    [DllImport("libvosk.dll",CallingConvention=C)] static extern IntPtr vosk_model_new(byte[] path);
+    [DllImport("libvosk.dll",CallingConvention=C)] static extern void vosk_model_free(IntPtr model);
+    [DllImport("libvosk.dll",CallingConvention=C)] static extern IntPtr vosk_recognizer_new(IntPtr model,float sampleRate);
+    [DllImport("libvosk.dll",CallingConvention=C)] static extern void vosk_recognizer_free(IntPtr rec);
+    [DllImport("libvosk.dll",CallingConvention=C)] static extern int vosk_recognizer_accept_waveform(IntPtr rec,byte[] data,int count);
+    [DllImport("libvosk.dll",CallingConvention=C)] static extern IntPtr vosk_recognizer_result(IntPtr rec);
+    [DllImport("libvosk.dll",CallingConvention=C)] static extern IntPtr vosk_recognizer_partial_result(IntPtr rec);
+    [DllImport("libvosk.dll",CallingConvention=C)] static extern void vosk_recognizer_reset(IntPtr rec);
+    [DllImport("libvosk.dll",CallingConvention=C)] static extern void vosk_set_log_level(int level);
+    static IntPtr module;
+    IntPtr model,recognizer;
+    public Voice() {
+        if(module==IntPtr.Zero) module=LoadLibraryEx(Library,IntPtr.Zero,0x1100);
+        if(module==IntPtr.Zero) throw new InvalidDataException("Não foi possível carregar o Vosk x64. Erro "+Marshal.GetLastWin32Error()+".");
+        vosk_set_log_level(-1);
+        model=vosk_model_new(Encoding.UTF8.GetBytes(Path.Combine(root,"vosk-model-small-pt-0.3")+"\0"));
+        if(model!=IntPtr.Zero) recognizer=vosk_recognizer_new(model,16000);
+        if(recognizer==IntPtr.Zero) { Dispose(); throw new InvalidDataException("Falha ao abrir o modelo de voz em português."); }
     }
     public void Dispose() {
-        stop.Dispose();
-        Kill();
-        server.Dispose();
+        if(recognizer!=IntPtr.Zero) vosk_recognizer_free(recognizer);
+        if(model!=IntPtr.Zero) vosk_model_free(model);
+        recognizer=model=IntPtr.Zero;
     }
-    async Task Send(string method,string args) {
-        token.ThrowIfCancellationRequested();
-        await writer.WriteLineAsync("{\"id\":"+(++seq)+",\"method\":"+Brain.Json(method)+",\"params\":{"+args+"}}");
+    [DataContract] class Result {
+        [DataMember] public string text {get;set;}
+        [DataMember] public string partial {get;set;}
     }
-    async Task<Packet> Next() {
-        string line=await server.StandardOutput.ReadLineAsync();
-        token.ThrowIfCancellationRequested();
-        if(line==null) throw new InvalidDataException(Unavailable);
-        var p=Brain.Read<Packet>(line);
-        if(p.error!=null || p.method=="thread/realtime/error" || p.method=="thread/realtime/closed" ||
-           (p.id!=null && p.method!=null)) throw new InvalidDataException(Unavailable);
-        return p;
+    static string Read(IntPtr ptr) {
+        if(ptr==IntPtr.Zero) return "";
+        int n=0;
+        while(n<65536 && Marshal.ReadByte(ptr,n)!=0) n++;
+        byte[] bytes=new byte[n];
+        Marshal.Copy(ptr,bytes,0,n);
+        var result=Brain.Read<Result>(Encoding.UTF8.GetString(bytes));
+        return (result.text??result.partial??"").Trim();
     }
-    async Task<Packet> Call(string method,string args) {
-        await Send(method,args);
-        while(true) {
-            var p=await Next();
-            if(Convert.ToString(p.id)==seq.ToString()) return p.result;
-        }
+    public string Decode(byte[] bytes,out bool final) {
+        int status=vosk_recognizer_accept_waveform(recognizer,bytes,bytes.Length);
+        if(status<0) throw new InvalidDataException("Erro ao reconhecer o áudio.");
+        final=status==1;
+        return Read(final?vosk_recognizer_result(recognizer):vosk_recognizer_partial_result(recognizer));
     }
-    string Scope { get { return "\"threadId\":"+Brain.Json(thread); } }
-    async Task Connect(bool speak) {
-        await Call("initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.2.0\"},\"capabilities\":{\"experimentalApi\":true}");
-        await writer.WriteLineAsync("{\"method\":\"initialized\",\"params\":{}}");
-        var response=await Call("thread/start","\"ephemeral\":true,\"sandbox\":\"read-only\",\"approvalPolicy\":\"never\",\"developerInstructions\":\"Somente voz em português. Não use ferramentas nem execute tarefas.\"");
-        thread=(string)response.thread.id;
-        string prompt=speak?"Leia somente o texto recebido em português, sem executar ações.":"Transcreva o usuário em português. Não delegue nem execute tarefas.";
-        await Call("thread/realtime/start",Scope+",\"outputModality\":" + Brain.Json(speak?"audio":"text")+
-            ",\"transport\":{\"type\":\"websocket\"},\"includeStartupContext\":false,\"clientManagedHandoffs\":true,\"prompt\":"+Brain.Json(prompt));
+    internal static int Peak(byte[] data) {
+        int peak=0;
+        for(int i=0;i+1<data.Length;i+=2) peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(data,i)));
+        return Math.Min(100,peak/100);
     }
-    internal static string Transcript(Packet p,string id) {
-        if(p.method!="thread/realtime/transcript/done" || p.payload==null || p.payload.threadId!=id || p.payload.role!="user") return null;
-        string text=(p.payload.text??"").Trim();
-        return text.Length>0 && text.Length<=2000?text:null;
-    }
-    public async Task<string> Listen(Action ready) {
-        await Connect(false);
+    public static void Listen(Action<int,string,bool> report,Func<bool> muted,CancellationToken token) {
+        using(var voice=new Voice())
         using(var mic=new Microphone()) {
-            ready();
-            var read=Next();
-            while(true) {
-                token.ThrowIfCancellationRequested();
-                if(read.IsCompleted) {
-                    var text=Transcript(await read,thread);
-                    if(text!=null) return text;
-                    read=Next();
+            report(0,"",false);
+            bool reset=false;
+            var timer=Stopwatch.StartNew();
+            while(!token.IsCancellationRequested) {
+                var data=mic.Poll();
+                if(data==null) {
+                    if(timer.ElapsedMilliseconds>5000) throw new InvalidDataException("O microfone não está fornecendo áudio. Verifique a entrada padrão e as permissões.");
+                    Thread.Sleep(15); continue;
                 }
-                var bytes=mic.Poll();
-                if(bytes!=null) await Send("thread/realtime/appendAudio",Scope+",\"audio\":{\"sampleRate\":24000,\"numChannels\":1,\"data\":\""+Convert.ToBase64String(bytes)+"\"}");
-                else if(!read.IsCompleted) await Task.WhenAny(read,Task.Delay(25,token));
+                timer.Restart();
+                if(muted()) { reset=true; continue; }
+                if(reset) { vosk_recognizer_reset(voice.recognizer); reset=false; }
+                bool final;
+                var words=voice.Decode(data,out final);
+                report(Peak(data),words,final);
             }
         }
     }
-    internal static byte[] Wav(byte[] pcm,int rate) {
-        using(var stream=new MemoryStream())
-        using(var w=new BinaryWriter(stream)) {
-            w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36+pcm.Length);
-            w.Write(Encoding.ASCII.GetBytes("WAVEfmt ")); w.Write(16); w.Write((short)1); w.Write((short)1);
-            w.Write(rate); w.Write(rate*2); w.Write((short)2); w.Write((short)16);
-            w.Write(Encoding.ASCII.GetBytes("data")); w.Write(pcm.Length); w.Write(pcm);
-            return stream.ToArray();
+    public static bool StopWord(string words) {
+        switch(words.Trim().ToLowerInvariant()) {
+            case "pare": case "parar": case "cancela": case "cancelar": case "para": case "pare agora": case "pode parar": return true;
+            default: return false;
         }
     }
-    public async Task Speak(string text) {
-        await Connect(true);
-        await Send("thread/realtime/appendSpeech",Scope+",\"text\":"+Brain.Json(text));
-        using(var pcm=new MemoryStream()) {
-            int rate=0;
-            while(pcm.Length<2400000) {
-                var read=Next();
-                if(rate>0 && await Task.WhenAny(read,Task.Delay(1100,token))!=read) break;
-                var p=await read;
-                if(p.method!="thread/realtime/outputAudio/delta" || p.payload.threadId!=thread) continue;
-                var a=p.payload.audio;
-                if(a.numChannels!=1 || a.sampleRate<8000 || a.sampleRate>48000) throw new InvalidDataException(Unavailable);
-                rate=a.sampleRate;
-                byte[] data=Convert.FromBase64String(a.data);
-                pcm.Write(data,0,data.Length);
-            }
+    public static void Speak(string message,CancellationToken token) {
+        var type=Type.GetTypeFromProgID("SAPI.SpVoice",true);
+        var speaker=Activator.CreateInstance(type);
+        var invoke=System.Reflection.BindingFlags.InvokeMethod;
+        try {
             token.ThrowIfCancellationRequested();
-            using(var player=new SoundPlayer(new MemoryStream(Wav(pcm.ToArray(),rate))))
-            using(token.Register(player.Stop)) await Task.Run(()=>player.PlaySync(),token);
-        }
+            type.InvokeMember("Speak",invoke,null,speaker,new object[]{message,17});
+            while(!(bool)type.InvokeMember("WaitUntilDone",invoke,null,speaker,new object[]{100})) {
+                if(token.IsCancellationRequested) { type.InvokeMember("Speak",invoke,null,speaker,new object[]{"",3}); break; }
+            }
+        } finally { Marshal.FinalReleaseComObject(speaker); }
     }
 }

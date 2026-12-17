@@ -50,12 +50,9 @@ class Tests {
         if(error!=null) throw error;
     }
     static void TestProtocol() {
-        var packet=Brain.Read<Voice.Packet>("{\"method\":\"thread/realtime/transcript/done\",\"params\":{\"threadId\":\"a\",\"role\":\"user\",\"text\":\"Olá\"}}");
-        Assert(Voice.Transcript(packet,"a")=="Olá");
-        Assert(Voice.Transcript(packet,"b")==null);
-        packet.payload.role="assistant";
-        Assert(Voice.Transcript(packet,"a")==null);
-        Assert(Voice.Wav(new byte[4800],24000).Length==4844);
+        Assert(Voice.Peak(new byte[]{0,128})==100);
+        Assert(Voice.StopWord("Cancelar"));
+        Assert(!Voice.StopWord("abra a calculadora"));
         string json="{\"safe\":true,\"step\":{\"action\":\"open\",\"value\":\"calc\",\"message\":\"Abrir\",\"x\":0,\"y\":0}}";
         Assert(Automatic.Parse(json).action=="open");
         Assert(Automatic.Parse(json.Replace("true","false")).action=="done");
@@ -74,6 +71,7 @@ class Tests {
             try {
                 using(var app=new Brisa()) {
                     app.Show();
+                    app.Controls.OfType<System.Windows.Forms.CheckBox>().Single(x=>x.Text.StartsWith("Voz")).Checked=false;
                     var combo=app.Controls.OfType<System.Windows.Forms.ComboBox>().Single();
                     combo.SelectedIndex=2;
                     var boxes=app.Controls.OfType<System.Windows.Forms.TextBox>();
@@ -110,6 +108,24 @@ class Tests {
         if(args.Length>0 && args[0]=="login") { Console.WriteLine("Logged in using ChatGPT"); return; }
         if(args.Length>0 && args[0]=="exec") { ModelFixture(); return; }
         if(args.Length==1 && args[0]=="--auto") { TestAuto(); return; }
+        if(args.Length==1 && args[0]=="--voice") {
+            Voice.Install(System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+            using(var voice=new Voice()) {
+                var bytes=File.ReadAllBytes("testdata/abrir.pcm");
+                string heard="";
+                for(int trial=0;trial<2;trial++) {
+                    for(int pos=0;pos<bytes.Length+64000;pos+=3200) {
+                        var chunk=new byte[3200];
+                        if(pos<bytes.Length) Array.Copy(bytes,pos,chunk,0,Math.Min(chunk.Length,bytes.Length-pos));
+                        bool final;
+                        string words=voice.Decode(chunk,out final);
+                        if(final && words!="") { Console.WriteLine(words); heard+=words+"|"; }
+                    }
+                }
+                Assert(heard.Split('|').Length>=3);
+            }
+            return;
+        }
         TestProtocol();
         TestDiscovery();
         Assert(Marshal.SizeOf(typeof(Desktop).GetNestedType("Input",System.Reflection.BindingFlags.NonPublic))==40);
