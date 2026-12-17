@@ -1,3 +1,5 @@
+using System.Linq;
+using System.Threading.Tasks;
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -47,9 +49,68 @@ class Tests {
         System.Windows.Forms.Application.Run(app);
         if(error!=null) throw error;
     }
+    static void TestProtocol() {
+        var packet=Brain.Read<Voice.Packet>("{\"method\":\"thread/realtime/transcript/done\",\"params\":{\"threadId\":\"a\",\"role\":\"user\",\"text\":\"Olá\"}}");
+        Assert(Voice.Transcript(packet,"a")=="Olá");
+        Assert(Voice.Transcript(packet,"b")==null);
+        packet.payload.role="assistant";
+        Assert(Voice.Transcript(packet,"a")==null);
+        Assert(Voice.Wav(new byte[4800],24000).Length==4844);
+        string json="{\"safe\":true,\"step\":{\"action\":\"open\",\"value\":\"calc\",\"message\":\"Abrir\",\"x\":0,\"y\":0}}";
+        Assert(Automatic.Parse(json).action=="open");
+        Assert(Automatic.Parse(json.Replace("true","false")).action=="done");
+        Reject(()=>Automatic.Parse(json.Replace("calc","cmd")));
+        Reject(()=>Automatic.Parse(json.Replace("open","shell")));
+        Console.WriteLine(Automatic.Schema());
+    }
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,int msg,int w,int l);
+    static void TestAuto() {
+        Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);
+        var target=new System.Windows.Forms.Form();
+        var field=new System.Windows.Forms.TextBox();
+        target.Controls.Add(field);
+        Exception error=null;
+        target.Shown+=async delegate {
+            try {
+                using(var app=new Brisa()) {
+                    app.Show();
+                    var combo=app.Controls.OfType<System.Windows.Forms.ComboBox>().Single();
+                    combo.SelectedIndex=2;
+                    var boxes=app.Controls.OfType<System.Windows.Forms.TextBox>();
+                    boxes.Single(x=>!x.ReadOnly).Text="Teste automático";
+                    var button=app.Controls.OfType<System.Windows.Forms.Button>().Single(x=>x.Text=="Iniciar");
+                    for(int trial=0;trial<2;trial++) {
+                        field.Clear();
+                        button.PerformClick();
+                        for(int i=0;i<50 && app.Visible;i++) await Task.Delay(100);
+                        Assert(!app.Visible);
+                        target.Activate(); field.Focus();
+                        if(trial==1) PostMessage(app.Handle,786,2,0);
+                        for(int i=0;i<150 && !app.Visible;i++) await Task.Delay(100);
+                        Console.WriteLine(boxes.Single(x=>x.ReadOnly).Text);
+                        Assert(app.Visible && field.Text==(trial==0?"Olá Brisa!":""));
+                    }
+                    Console.WriteLine("Auto and cancel verified");
+                }
+            } catch(Exception e) {error=e;}
+            finally {target.Close();}
+        };
+        System.Windows.Forms.Application.Run(target);
+        if(error!=null) throw error;
+    }
+    static void ModelFixture() {
+        string task=Console.In.ReadToEnd();
+        string value=task.Contains("Brisa!")?"":task.Contains("Olá ")?"Brisa!":"Olá ";
+        var s=new Step { action=value==""?"done":"type",message="Teste",value=value };
+        File.WriteAllText("reply.json",Brain.Json(new Automatic { step=s,safe=true }));
+    }
     [STAThread]
     static void Main(string[] args) {
         if(args.Length==1 && args[0]=="--notepad") { TestNotepad(); return; }
+        if(args.Length>0 && args[0]=="login") { Console.WriteLine("Logged in using ChatGPT"); return; }
+        if(args.Length>0 && args[0]=="exec") { ModelFixture(); return; }
+        if(args.Length==1 && args[0]=="--auto") { TestAuto(); return; }
+        TestProtocol();
         TestDiscovery();
         Assert(Marshal.SizeOf(typeof(Desktop).GetNestedType("Input",System.Reflection.BindingFlags.NonPublic))==40);
         var step=new Step{action="type",message="Olá",value="ação",x=1000,y=1000};
@@ -67,11 +128,11 @@ class Tests {
         Assert(Brain.Parse(reply,false).value=="ação");
         Reject(()=>Brain.Parse(reply,true));
         Assert(Desktop.Target(new System.Drawing.Rectangle(0,0,1920,1080),step)==new System.Drawing.Point(1919,1079));
-        step.value="abc\n"; Reject(step.Check);
-        step.action="key"; step.value="win+r"; Reject(step.Check);
-        step.action="shell"; Reject(step.Check);
-        step.action="click"; step.x=-1; Reject(step.Check);
-        step.x=1001; Reject(step.Check);
+        step.value="abc\n"; Reject(()=>step.Check());
+        step.action="key"; step.value="win+r"; Reject(()=>step.Check());
+        step.action="shell"; Reject(()=>step.Check());
+        step.action="click"; step.x=-1; Reject(()=>step.Check());
+        step.x=1001; Reject(()=>step.Check());
         step.x=0; step.Check();
         Console.WriteLine(Brain.Schema(true));
         Console.WriteLine(Brain.Schema(false));

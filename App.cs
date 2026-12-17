@@ -62,7 +62,9 @@ class Hint : Form {
 
 class Brisa : Form {
     TextBox prompt=new TextBox(), result=new TextBox();
-    CheckBox guide=new CheckBox();
+    ComboBox mode=new ComboBox();
+    CheckBox speak=new CheckBox();
+    string conversation="";
     CancellationTokenSource session;
     TaskCompletionSource<bool> pending;
     bool busy;
@@ -100,26 +102,29 @@ class Brisa : Form {
         Put(new Label(),26,69,510,25,"O que você quer fazer?");
         prompt.Multiline=true; prompt.ScrollBars=ScrollBars.Vertical;
         Put(prompt,27,96,512,83,""); prompt.MaxLength=2000;
-        Put(guide,27,185,517,31,"Só orientar  •  Mostrar onde clicar, sem controlar o computador");
-        guide.Checked=true;
+        Put(mode,27,187,308,31,"");
+        mode.DropDownStyle=ComboBoxStyle.DropDownList;
+        mode.Items.AddRange(new object[]{"Só orientar","Confirmar cada ação com F8","Automático • executar sem F8"});
+        mode.SelectedIndex=0;
+        Put(speak,350,184,195,31,"Falar respostas");
         Put(new Label(),26,226,260,24,"Conta do ChatGPT via Codex CLI");
         var login=ActionButton("Conectar",290,119,delegate { Account(true); });
         login.Top=223;
         var check=ActionButton("Verificar",420,119,delegate { Account(false); });
         check.Top=223;
         Put(new Label(),26,251,260,25,"Use o login do navegador.");
-        Put(new Label(),26,286,518,50,"Verificar envia uma imagem de teste ao Codex. Iniciar envia seu pedido e a tela principal a cada etapa. Ambos consomem uso do plano.");
-        ActionButton("Ditar  ·  Win + H",27,149,delegate {
-            prompt.Focus();
-            try { Desktop.Dictate(); } catch { result.Text="Use Win + H no campo do pedido."; }
-        });
+        Put(new Label(),26,282,518,55,"Voz envia áudio ao Codex. Iniciar envia a tela principal. No modo automático, confira o pedido antes de iniciar. F9 interrompe.");
+        ActionButton("Voz do Codex",27,149,delegate { Listen(); });
         ActionButton("Testar guia",187,135,delegate { Run(true); });
         ActionButton("Iniciar",333,206,delegate { Run(false); },true);
-        var note=ActionButton("Abrir Bloco de Notas e inserir o texto acima  •  sem F8",27,512,delegate { WriteNote(); });
-        note.Top=396;
+        var clear=ActionButton("Nova conversa",27,180,delegate {
+            if(!busy) { conversation=""; prompt.Clear(); result.Text="Pronto para outro pedido."; prompt.Focus(); }
+        });
+        clear.Top=396;
+        Put(new Label(),217,399,324,46,"A voz preenche o pedido. Confira o texto e clique em Iniciar.");
         result.Multiline=true; result.ReadOnly=true; result.ScrollBars=ScrollBars.Vertical;
         result.BorderStyle=BorderStyle.None; result.BackColor=BackColor;
-        Put(result,27,451,512,102,"Abra o aplicativo desejado antes de iniciar.\r\n\r\nExperimente “Onde clico para mudar a fonte?” ou desmarque Só orientar e peça “Digite Bom dia no campo ativo”.");
+        Put(result,27,451,512,102,"Experimente no modo Automático: abra a Calculadora e calcule 25 vezes 8. Use apenas em tarefas de baixo risco.");
         float scale;
         using(var g=CreateGraphics()) scale=g.DpiX/96f;
         scale=Math.Min(scale,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-55)/565f,(Screen.PrimaryScreen.WorkingArea.Width-24)/566f));
@@ -141,23 +146,36 @@ class Brisa : Form {
             using(token.Register(()=>pending.TrySetCanceled())) await pending.Task;
         } finally { pending=null; }
     }
-    async void WriteNote() {
+    async void Listen() {
         if(busy) return;
         var handle=Handle;
         busy=true;
-        session=new CancellationTokenSource();
+        session=new CancellationTokenSource(TimeSpan.FromSeconds(50));
         try {
-            if(!Desktop.RegisterHotKey(handle,2,0x4000,120))
-                throw new InvalidDataException("F9 indisponível. Feche o programa que usa esse atalho.");
-            result.Text="Abrindo o Bloco de Notas… F9 cancela antes da inserção.";
-            await Note.Write(prompt.Text,session.Token);
-            result.Text="Texto inserido no Bloco de Notas. A nota não foi salva pelo Brisa.";
-        } catch(OperationCanceledException) { result.Text="Nota cancelada."; }
-        catch(InvalidDataException ex) { result.Text=ex.Message; }
-        catch(Exception) { result.Text="Confira se o Bloco de Notas está instalado e se abriu em uma janela vazia."; }
-        finally {
-            Desktop.UnregisterHotKey(handle,2);
-            session.Dispose(); session=null; busy=false;
+            if(!Desktop.RegisterHotKey(handle,2,0x4000,120)) throw new InvalidDataException("F9 indisponível.");
+            var token=session.Token;
+            result.Text="Conectando ao áudio do Codex… F9 cancela.";
+            var cli=await Task.Run(()=>new Codex());
+            await cli.Verify(token);
+            using(var voice=new Voice(cli,token)) {
+                prompt.Text=await voice.Listen(()=>result.Text="Ouvindo… Fale uma frase e faça uma pausa. F9 cancela.");
+                result.Text="Microfone desligado. Confira a transcrição e clique em Iniciar.";
+            }
+        } catch(InvalidDataException ex) { result.Text=ex.Message; }
+        catch(Exception) { result.Text=session.IsCancellationRequested?"Voz interrompida ou sem transcrição em 50 segundos.":"A voz experimental do Codex falhou. Tente atualizar o CLI ou use texto."; }
+        finally { Desktop.UnregisterHotKey(handle,2); session.Dispose(); session=null; busy=false; }
+    }
+    async Task Answer(Codex cli,string message,CancellationToken token) {
+        result.Text=message;
+        Show(); Activate();
+        if(!speak.Checked) return;
+        using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(token)) {
+            timeout.CancelAfter(TimeSpan.FromSeconds(35));
+            try {
+                using(var voice=new Voice(cli,timeout.Token)) await voice.Speak(message);
+            } catch(Exception) {
+                if(!token.IsCancellationRequested) result.Text=message+"\r\nÁudio do Codex indisponível.";
+            }
         }
     }
     async void Account(bool login) {
@@ -185,13 +203,16 @@ class Brisa : Form {
     async void Run(bool demo) {
         if(busy) return;
         string task=prompt.Text.Trim();
-        bool readOnly=guide.Checked;
-        if(!demo && task=="") { result.Text="Digite ou dite seu pedido."; return; }
+        bool readOnly=mode.SelectedIndex==0;
+        bool auto=!demo && mode.SelectedIndex==2;
+        if(auto && conversation!="") task=conversation+"\nResposta do usuário: "+task;
+        if(!demo && String.IsNullOrWhiteSpace(prompt.Text)) { result.Text="Digite ou dite seu pedido."; return; }
         busy=true;
         session=new CancellationTokenSource(TimeSpan.FromMinutes(5));
         var token=session.Token;
         var handle=Handle;
-        string history="";
+        string history="",last="";
+        int repeats=0;
         try {
             Codex cli=null;
             if(!demo) {
@@ -200,29 +221,58 @@ class Brisa : Form {
                 await cli.Verify(token);
                 token.ThrowIfCancellationRequested();
             }
-            if(!Desktop.RegisterHotKey(handle,1,0x4000,119) || !Desktop.RegisterHotKey(handle,2,0x4000,120))
+            if((!auto && !Desktop.RegisterHotKey(handle,1,0x4000,119)) || !Desktop.RegisterHotKey(handle,2,0x4000,120))
                 throw new InvalidDataException("F8 ou F9 indisponível. Feche outros programas que usam esses atalhos.");
             Hide();
             using(var hint=new Hint()) {
                 Rectangle bounds=Screen.PrimaryScreen.Bounds;
-                hint.Present(bounds,"BRISA   /   Preparando","Ative a janela desejada no monitor principal. Início em 3 segundos.","F9   Cancelar");
-                await Task.Delay(3000,token);
-                for(int i=1;i<=12;i++) {
+                hint.Present(bounds,"BRISA   /   Preparando",auto?"Automático ligado. F9 para interromper.":"Ative a janela desejada no monitor principal. Início em 3 segundos.","F9   Cancelar");
+                await Task.Delay(auto?950:3000,token);
+                for(int i=1;i<=(auto?25:12);i++) {
                     hint.Hide();
-                    await Task.Delay(280,token);
+                    await Task.Delay(auto?80:280,token);
                     var window=Desktop.GetForegroundWindow();
                     Step step;
                     if(demo) step=new Step {action="point",message="Este círculo mostra o alvo. O teste não captura sua tela nem envia dados.",x=500,y=500,value=""};
                     else {
                         Desktop.Check(window,bounds,token);
+                        if(auto) Automatic.Guard(window);
                         byte[] image=Desktop.Capture(bounds);
                         hint.Present(bounds,"BRISA   /   Etapa "+i,"Analisando a tela…","F9   Parar e editar o pedido");
-                        step=await cli.Ask(task,history,image,readOnly,token);
+                        step=await cli.Ask(task,history,image,readOnly,token,auto);
                         Desktop.Check(window,bounds,token);
                     }
                     token.ThrowIfCancellationRequested();
                     result.Text=step.message;
-                    if(step.action=="done") return;
+                    if(step.action=="done" || step.action=="ask") {
+                        hint.Hide();
+                        conversation=step.action=="ask"?task+"\nPergunta do Brisa: "+step.message:"";
+                        if(step.action=="ask") prompt.Clear();
+                        await Answer(cli,step.message,token);
+                        return;
+                    }
+                    if(auto) {
+                        if(step.action=="point") {
+                            hint.Present(bounds,"BRISA",step.message,"F9   Fechar",Desktop.Target(bounds,step));
+                            await Task.Delay(3500,token);
+                            hint.Hide();
+                            await Answer(cli,step.message,token);
+                            return;
+                        }
+                        string signature=step.action+"|"+step.x+"|"+step.y+"|"+step.value;
+                        repeats=signature==last?repeats+1:0;
+                        if(repeats>=2 || (repeats>0 && (step.action=="open" || step.action=="note" || step.action=="type")))
+                            throw new InvalidDataException("Ação repetida. Confira a tela antes de continuar.");
+                        last=signature;
+                        hint.Present(bounds,"BRISA   /   Automático",step.message,"F9   Parar",step.Pointer?(Point?)Desktop.Target(bounds,step):null);
+                        await Task.Delay(240,token);
+                        hint.Hide();
+                        await Task.Delay(45,token);
+                        await Automatic.Execute(step,bounds,window,token);
+                        history+="\n"+Brain.Json(step);
+                        await Task.Delay(250,token);
+                        continue;
+                    }
                     bool point=step.action=="point";
                     string description=step.Describe();
                     hint.Present(bounds,"BRISA   /   "+(step.action=="type"?"Digitar":description),
@@ -237,7 +287,7 @@ class Brisa : Form {
                     history+="\n"+Brain.Json(step);
                     await Task.Delay(720,token);
                 }
-                result.Text="Limite de 12 ações atingido. Confira o resultado antes de continuar.";
+                result.Text="Limite de ações atingido. Confira o resultado antes de continuar.";
             }
         } catch(OperationCanceledException) {
             result.Text="Sessão interrompida ou tempo esgotado. Você pode editar o pedido e reiniciar.";

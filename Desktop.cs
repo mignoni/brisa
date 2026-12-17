@@ -43,7 +43,6 @@ static class Desktop {
     static void Combo(int mod,int code) {
         Send(Key(mod,false),Key(code,false),Key(code,true),Key(mod,true));
     }
-    public static void Dictate() { Combo(91,72); }
     public static byte[] Capture(Rectangle bounds) {
         using(var screen=new Bitmap(bounds.Width,bounds.Height))
         using(var g=Graphics.FromImage(screen))
@@ -70,9 +69,18 @@ static class Desktop {
         step.Check();
         Check(window,bounds,token);
         if(step.action=="type") {
-            foreach(char c in step.value) {
+            for(int start=0;start<step.value.Length;) {
+                int end=Math.Min(start+24,step.value.Length);
+                if(end<step.value.Length && Char.IsHighSurrogate(step.value[end-1])) end++;
+                var batch=new Input[(end-start)*2];
+                int index=0;
+                while(start<end) {
+                    char c=step.value[start++];
+                    batch[index++]=Key(c,false,true);
+                    batch[index++]=Key(c,true,true);
+                }
                 Check(window,bounds,token);
-                Send(Key(c,false,true),Key(c,true,true));
+                Send(batch);
                 await Task.Delay(8,token);
             }
         } else if(step.action=="key") {

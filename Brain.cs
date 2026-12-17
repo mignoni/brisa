@@ -15,14 +15,16 @@ class Step {
     [DataMember(IsRequired=true)] public int y;
     [DataMember(IsRequired=true)] public string value;
 
-    public bool Pointer { get { return action=="click" || action=="double" || action=="right" || action=="point" || action=="scroll"; } }
+    public bool Pointer { get { return action=="clickType" || action=="click" || action=="double" || action=="right" || action=="point" || action=="scroll"; } }
     public static readonly string[] Keys = {"enter","tab","escape","backspace","left","up","right","down","home","end","space","ctrl+a","ctrl+f","ctrl+l","ctrl+z","alt+tab","start"};
-    public void Check() {
-        if (Array.IndexOf(Brain.Actions,action)<0 || String.IsNullOrWhiteSpace(message) || message.Length>500 ||
+    public void Check(bool auto=false) {
+        bool extra=auto && Array.IndexOf(new[]{"ask","open","note","find","clickType"},action)>=0;
+        if ((!extra && Array.IndexOf(Brain.Actions,action)<0) || String.IsNullOrWhiteSpace(message) || message.Length>500 ||
             value==null || x<0 || y<0 || x>1000 || y>1000 ||
             (action=="key" && Array.IndexOf(Keys,value)<0) ||
+            (action=="note" && (String.IsNullOrWhiteSpace(value) || value.Length>2000)) ||
             (action=="scroll" && value!="up" && value!="down") ||
-            (action=="type" && (value.Length==0 || value.Length>300 || Array.Exists(value.ToCharArray(),c=>Char.IsControl(c)))))
+            ((action=="type" || action=="clickType" || action=="find") && (value.Length==0 || value.Length>300 || Array.Exists(value.ToCharArray(),c=>Char.IsControl(c)))))
             throw new InvalidDataException("Proposta inválida. Nenhuma ação executada.");
     }
     public string Describe() {
@@ -141,7 +143,7 @@ class Codex {
         } catch(System.ComponentModel.Win32Exception) {} catch(InvalidOperationException) {}
         return null;
     }
-    ProcessStartInfo StartInfo(string args,string folder) {
+    internal ProcessStartInfo StartInfo(string args,string folder) {
         var info=new ProcessStartInfo(exe,args) { WorkingDirectory=folder, UseShellExecute=false,
             CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
             StandardOutputEncoding=Utf8,StandardErrorEncoding=Utf8 };
@@ -210,17 +212,18 @@ class Codex {
         await Run("login",Path.GetTempPath(),null,token);
         await Verify(token);
     }
-    public async Task<Step> Ask(string task,string history,byte[] image,bool guide,CancellationToken token) {
+    public async Task<Step> Ask(string task,string history,byte[] image,bool guide,CancellationToken token,bool auto=false) {
         string dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"Brisa-"+Guid.NewGuid().ToString("N"))).FullName;
         try {
-            File.WriteAllText(Path.Combine(dir,"schema.json"),Brain.Schema(guide),Utf8);
+            File.WriteAllText(Path.Combine(dir,"schema.json"),auto?Automatic.Schema():Brain.Schema(guide),Utf8);
             File.WriteAllBytes(Path.Combine(dir,"screen.jpg"),image);
-            await Run(Exec,dir,Brain.Prompt(task,history,guide),token);
+            await Run(Exec,dir,(auto?Automatic.Instructions():"")+Brain.Prompt(task,history,guide),token);
             token.ThrowIfCancellationRequested();
             string path=Path.Combine(dir,"reply.json");
             if(!File.Exists(path) || new FileInfo(path).Length>16384)
                 throw new InvalidDataException("Codex não retornou uma ação válida.");
-            return Brain.Parse(File.ReadAllText(path,Utf8),guide);
+            string body=File.ReadAllText(path,Utf8);
+            return auto?Automatic.Parse(body):Brain.Parse(body,guide);
         } finally {
             Directory.Delete(dir,true);
         }
