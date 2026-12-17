@@ -34,7 +34,8 @@ class Hint : Form {
             card=new Rectangle((Width-w)/2,s,w,h+6*s);
         }
         if(point.HasValue && point.Value.Y<Height/2) card.Y=Height-card.Height-s;
-        Show(); Refresh();
+        if(!Visible) Show();
+        Opacity=1; Refresh();
     }
     protected override void OnPaint(PaintEventArgs e) {
         var g=e.Graphics;
@@ -114,14 +115,16 @@ class Brisa : Form {
         check.Top=223;
         Put(new Label(),26,251,260,25,"Use o login do navegador.");
         Put(new Label(),26,282,518,55,"Voz envia áudio ao Codex. Iniciar envia a tela principal. No modo automático, confira o pedido antes de iniciar. F9 interrompe.");
-        ActionButton("Voz do Codex",27,149,delegate { Listen(); });
+        var mic=ActionButton("Voz do Codex",27,149,delegate { Listen(); });
+        mode.SelectedIndexChanged+=delegate { mic.Text=mode.SelectedIndex==2?"Falar e iniciar":"Voz do Codex"; };
         ActionButton("Testar guia",187,135,delegate { Run(true); });
         ActionButton("Iniciar",333,206,delegate { Run(false); },true);
         var clear=ActionButton("Nova conversa",27,180,delegate {
             if(!busy) { conversation=""; prompt.Clear(); result.Text="Pronto para outro pedido."; prompt.Focus(); }
         });
         clear.Top=396;
-        Put(new Label(),217,399,324,46,"A voz preenche o pedido. Confira o texto e clique em Iniciar.");
+        var guidance=Put(new Label(),217,399,324,46,"A voz preenche o pedido. Confira o texto e clique em Iniciar.");
+        mode.SelectedIndexChanged+=delegate { guidance.Text=mode.SelectedIndex==2?"Falar e iniciar executa após a pausa. F9 cancela.":"A voz preenche o pedido. Confira o texto e clique em Iniciar."; };
         result.Multiline=true; result.ReadOnly=true; result.ScrollBars=ScrollBars.Vertical;
         result.BorderStyle=BorderStyle.None; result.BackColor=BackColor;
         Put(result,27,451,512,102,"Experimente no modo Automático: abra a Calculadora e calcule 25 vezes 8. Use apenas em tarefas de baixo risco.");
@@ -150,6 +153,8 @@ class Brisa : Form {
         if(busy) return;
         var handle=Handle;
         busy=true;
+        bool automatic=mode.SelectedIndex==2, launch=false;
+        mode.Enabled=false;
         session=new CancellationTokenSource(TimeSpan.FromSeconds(50));
         try {
             if(!Desktop.RegisterHotKey(handle,2,0x4000,120)) throw new InvalidDataException("F9 indisponível.");
@@ -161,9 +166,15 @@ class Brisa : Form {
                 prompt.Text=await voice.Listen(()=>result.Text="Ouvindo… Fale uma frase e faça uma pausa. F9 cancela.");
                 result.Text="Microfone desligado. Confira a transcrição e clique em Iniciar.";
             }
+            if(automatic) {
+                result.Text="Vou executar o pedido acima em 2 segundos. F9 cancela.";
+                await Task.Delay(2000,token);
+                launch=true;
+            }
         } catch(InvalidDataException ex) { result.Text=ex.Message; }
         catch(Exception) { result.Text=session.IsCancellationRequested?"Voz interrompida ou sem transcrição em 50 segundos.":"A voz experimental do Codex falhou. Tente atualizar o CLI ou use texto."; }
-        finally { Desktop.UnregisterHotKey(handle,2); session.Dispose(); session=null; busy=false; }
+        finally { Desktop.UnregisterHotKey(handle,2); session.Dispose(); session=null; busy=false; mode.Enabled=true; }
+        if(launch && !IsDisposed) Run(false);
     }
     async Task Answer(Codex cli,string message,CancellationToken token) {
         result.Text=message;
@@ -229,7 +240,7 @@ class Brisa : Form {
                 hint.Present(bounds,"BRISA   /   Preparando",auto?"Automático ligado. F9 para interromper.":"Ative a janela desejada no monitor principal. Início em 3 segundos.","F9   Cancelar");
                 await Task.Delay(auto?950:3000,token);
                 for(int i=1;i<=(auto?25:12);i++) {
-                    hint.Hide();
+                    hint.Opacity=0;
                     await Task.Delay(auto?80:280,token);
                     var window=Desktop.GetForegroundWindow();
                     Step step;
@@ -266,7 +277,7 @@ class Brisa : Form {
                         last=signature;
                         hint.Present(bounds,"BRISA   /   Automático",step.message,"F9   Parar",step.Pointer?(Point?)Desktop.Target(bounds,step):null);
                         await Task.Delay(240,token);
-                        hint.Hide();
+                        hint.Opacity=0;
                         await Task.Delay(45,token);
                         await Automatic.Execute(step,bounds,window,token);
                         history+="\n"+Brain.Json(step);
@@ -281,7 +292,7 @@ class Brisa : Form {
                         step.Pointer?(Point?)Desktop.Target(bounds,step):null);
                     await Approve(token);
                     if(point) return;
-                    hint.Hide();
+                    hint.Opacity=0;
                     await Task.Delay(220,token);
                     await Desktop.Act(step,bounds,window,token);
                     history+="\n"+Brain.Json(step);

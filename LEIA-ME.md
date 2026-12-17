@@ -2,13 +2,19 @@
 
 Requer Windows 10 ou 11 x64 com .NET Framework 4.8. Para gerar o programa e executar os testes, rode compilar.cmd no Prompt de Comando dentro da pasta do projeto. Abra Brisa.exe como usuário comum. O executável gerado localmente não tem assinatura digital.
 
-## Criar uma nota sem F8
+## Modos e comandos de voz
 
-1. No campo do pedido, escreva ou dite somente o texto da nota, por exemplo “Olá, eu sou o Brisa!”.
-2. Clique em **Abrir Bloco de Notas e inserir o texto acima**. Esse botão funciona de forma independente de **Iniciar** e do modo **Só orientar**.
-3. Deixe a nova janela em foco. O Brisa insere o texto literalmente, sem usar o Codex, capturar a tela ou salvar um arquivo. Use F9 para cancelar antes da inserção e Ctrl+Z no editor para desfazê-la.
+- **Só orientar** vem selecionado. O Brisa responde ou aponta um local.
+- **Confirmar cada ação com F8** mostra cada proposta antes de executá-la.
+- **Automático** executa ações sem F8. Comece com algo simples, como “Abra a Calculadora e calcule 25 vezes 8” ou “No navegador, localize a palavra garantia nesta página”. Use F9 para interromper. Isso não desfaz ações anteriores.
 
-Se o Bloco de Notas restaurar um documento ou abrir uma aba em uma janela existente, o Brisa não insere texto. Configure o editor para abrir uma nova janela vazia. As ações propostas pela IA continuam exigindo F8.
+Para usar texto, escreva o pedido e clique em **Iniciar**. Para falar, use **Voz do Codex** e espere aparecer “Ouvindo”. Fale uma frase e faça uma pausa. O áudio do microfone padrão vai para o Codex até a primeira transcrição final, F9 ou o tempo limite de 50 segundos. A captura não fica ativa em segundo plano. Confira a transcrição e use **Iniciar**. Em Automático, o botão **Falar e iniciar** inicia a tarefa após a transcrição, com uma breve contagem para cancelar.
+
+Marque **Falar respostas** para enviar a mensagem final ou pergunta ao Codex para síntese. Se o Brisa pedir um detalhe no modo Automático, digite ou fale a resposta no mesmo modo. **Nova conversa** limpa o contexto da pergunta. Voz usa a interface experimental Realtime do Codex CLI, sujeita à versão, disponibilidade e limites do plano. **Verificar** testa visão, não o microfone ou a síntese. Se o áudio falhar, use o campo de texto.
+
+O modo automático envia ao Codex a imagem do monitor principal, o pedido e os passos anteriores a cada consulta. Pode combinar foco e digitação, buscar texto, criar uma nota e abrir alguns aplicativos diretamente. O atalho de navegador abre a página do Google. Outros aplicativos dependem da interface visível. A latência varia com a rede, o modelo e o número de consultas.
+
+**Use uma área de trabalho sem dados sensíveis.** A classificação de risco depende do modelo e pode falhar. Mudanças dentro da mesma janela e conteúdo malicioso na tela podem induzir cliques incorretos. Não use em tarefas que envolvam pagamentos, exclusão, credenciais, envio de mensagens ou alterações irreversíveis. Mantenha o teclado disponível para F9. Não há garantia de compatibilidade com todos os programas.
 
 ## Conectar com o ChatGPT
 
@@ -27,18 +33,16 @@ Se o Bloco de Notas restaurar um documento ou abrir uma aba em uma janela existe
 
 1. Abra o Bloco de Notas no monitor principal. Abra o Brisa e clique em **Testar guia**. Após três segundos deve aparecer um círculo. F8 fecha o guia e F9 interrompe a sessão. Esse teste dispensa Codex, internet, login e captura de tela.
 2. Com **Só orientar** marcado, pergunte “Onde fica o menu Arquivo?”. Clique em **Iniciar** e use os três segundos para ativar o Bloco de Notas. Confira a indicação ou a resposta.
-3. Para testar o controle, desmarque **Só orientar**. Peça “Digite Olá, mundo no campo ativo”. Ative a área de edição no intervalo inicial. Revise o texto proposto. Toque e solte **F8** para executar uma única ação. A próxima captura permite ao modelo avaliar o resultado. Use **F9** para cancelar, editar o pedido e recomeçar. O cancelamento não desfaz ações anteriores.
-4. Para falar, use **Ditar** ou Win + H com o cursor no pedido. É o ditado do Windows, sujeito às configurações de microfone, idioma e privacidade da Microsoft. Encerre o ditado e revise o texto antes de iniciar.
-
+3. Para testar o controle, selecione **Confirmar cada ação com F8**. Peça “Digite Olá, mundo no campo ativo”. Ative a área de edição no intervalo inicial. Revise o texto proposto. Toque e solte **F8** para executar uma única ação. A próxima captura permite ao modelo avaliar o resultado. Use **F9** para cancelar, editar o pedido e recomeçar. O cancelamento não desfaz ações anteriores.
 ## Privacidade e limites
 
 Antes de iniciar, o Brisa verifica a autenticação. Cada etapa real envia ao Codex uma imagem de todo o monitor principal, o pedido e as ações anteriores da sessão, inclusive o texto digitado pelo assistente. Feche dados privados e notificações antes de começar.
 
-O Brisa usa codex exec em modo efêmero e somente leitura, com configuração de usuário ignorada na análise, ferramentas de shell, apps, hooks e pesquisa web desativados. O pedido segue pela entrada padrão. O JPEG, o esquema e a resposta ficam numa pasta Brisa-… em %TEMP% durante a execução. O programa tenta apagá-la ao terminar ou cancelar. Em caso de falha ou encerramento abrupto, podem restar arquivos. Aplicam-se as políticas de dados da conta e os registros do próprio CLI. O Brisa não lê arquivos de credenciais.
+Para a análise de tela, o Brisa usa codex exec em modo efêmero e somente leitura, com configuração de usuário ignorada na análise, ferramentas de shell, apps, hooks e pesquisa web desativados. O pedido segue pela entrada padrão. O JPEG, o esquema e a resposta ficam numa pasta Brisa-… em %TEMP% durante a execução. O programa tenta apagá-la ao terminar ou cancelar. Em caso de falha ou encerramento abrupto, podem restar arquivos. Aplicam-se as políticas de dados da conta e os registros do próprio CLI. O Brisa não lê arquivos de credenciais.
 
 Só use em atividades de baixo risco. A IA pode errar posições ou seguir instruções maliciosas visíveis na tela. Confira o alvo, a janela e o efeito de cada ação. A verificação da janela ativa não detecta mudanças dentro da mesma janela. Se a tela mudar, cancele com F9. Evite senhas, pagamentos, terminais, arquivos importantes e ações irreversíveis. Não execute como administrador.
 
-Até 12 ações ou 5 minutos por sessão. Clique simples, duplo e direito, rolagem, teclas selecionadas e digitação de uma linha por vez. Sem arrastar, conversa por voz contínua ou operação em segundo plano. Aplicativos elevados, telas protegidas e alguns jogos podem bloquear captura ou entrada. A velocidade depende do Codex e da rede.
+Até 12 ações (25 no Automático) ou 5 minutos por sessão. Clique simples, duplo e direito, rolagem, teclas selecionadas e digitação de uma linha por vez. Sem arrastar, conversa por voz contínua ou operação em segundo plano. Aplicativos elevados, telas protegidas e alguns jogos podem bloquear captura ou entrada. A velocidade depende do Codex e da rede.
 
 ## Verificação
 
