@@ -1,22 +1,125 @@
-# Brisa
+# Brisa para Windows
 
-Assistente experimental para Windows 10 e 11 x64. Faça um pedido em português por texto ou pelo ditado do Windows. O Brisa usa o Codex CLI para analisar o monitor principal e indicar onde clicar ou propor uma ação por vez.
+[![Windows x64](https://github.com/mignoni/brisa/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/mignoni/brisa/actions/workflows/windows.yml)
+[![Licença Apache 2.0](https://img.shields.io/badge/licen%C3%A7a-Apache%202.0-blue)](LICENSE)
 
-**Só orientar** vem ativado. No modo de controle, revise cada proposta e pressione **F8** para executá-la. **F9** interrompe a sessão sem desfazer ações anteriores.
+[Baixar no GitHub Releases](https://github.com/mignoni/brisa/releases) · [Guia de uso](LEIA-ME.md) · [Compilações](https://github.com/mignoni/brisa/actions/workflows/windows.yml)
 
-## Compilar e experimentar
+O Brisa é um assistente experimental para Windows x64. Você escreve ou dita um pedido em português. O Brisa envia uma imagem do monitor principal ao Codex CLI e mostra a resposta sobre a janela em uso. Ele pode indicar um botão, explicar o próximo passo ou propor uma ação de mouse e teclado.
 
-1. No Windows com .NET Framework 4.8, execute `compilar.cmd` no Prompt de Comando, dentro da pasta do projeto. O script compila o programa e executa os testes locais.
-2. Abra `Brisa.exe` como usuário comum e escolha **Testar guia** para experimentar a sobreposição sem enviar dados.
-3. Para usar IA, instale o [Codex CLI](https://developers.openai.com/codex/cli/) no Windows e entre com o ChatGPT. Clique em **Verificar** para testar a análise de uma imagem de exemplo. O uso depende do seu plano.
-4. Consulte o [guia de uso e privacidade](LEIA-ME.md) antes de iniciar uma sessão.
+**Comece com “Só orientar” ativado.** Para experimentar o controle, desmarque essa opção e revise cada ação antes de apertar F8. O programa é independente e não é um produto oficial da OpenAI.
 
-## Segurança e estado do projeto
+## Download e instalação
 
-Ao iniciar uma tarefa, o Brisa envia ao Codex o pedido, as ações anteriores e uma imagem de todo o monitor principal em cada etapa. Feche informações sensíveis antes de começar. Use apenas em tarefas de baixo risco. Se a tela mudar, cancele a ação.
+1. Em [Releases](https://github.com/mignoni/brisa/releases), abra a versão desejada. As versões 0.x são experimentais e aparecem como *Pre-release*.
+2. Na seção **Assets**, baixe o arquivo `Brisa-X.Y.Z-win-x64.zip`. Ele inclui o executável, a configuração do .NET, os guias e a licença. Os links automáticos *Source code* contêm os fontes para compilação.
+3. Extraia o ZIP em uma pasta sua. Abra `Brisa.exe` como usuário comum. Também há um EXE avulso com a versão no nome.
+4. Clique em **Testar guia**. Esse teste local mostra um círculo no centro da tela, sem capturar imagens ou usar sua conta. Pressione F8 para fechar.
 
-A compilação com Mono e os testes de lógica passaram. A validação completa em Windows e a análise visual com uma sessão autenticada ainda estão pendentes. O projeto é independente e não é um produto oficial da OpenAI.
+Os binários não têm assinatura digital. Confira a origem do download e compare o SHA-256 com o valor correspondente em `SHA256SUMS.txt` da mesma release. Exemplo no PowerShell, dentro da pasta de downloads:
 
-## Licença
+```powershell
+Get-FileHash .\Brisa-0.1.0-win-x64.zip -Algorithm SHA256
+```
 
-[Apache License 2.0](LICENSE). A licença cobre o código do projeto. O acesso ao Codex está sujeito aos termos do serviço.
+O hash verifica a integridade do arquivo. Ele não identifica o autor do software. Não desative as proteções do Windows para executar o Brisa.
+
+## Requisitos e login
+
+- Windows 10 ou 11 x64 com .NET Framework 4.8.
+- Para recursos de IA, internet, [Codex CLI oficial](https://developers.openai.com/codex/cli/) instalado no Windows e uma conta do ChatGPT com acesso ao Codex. O uso está sujeito aos limites e políticas da conta.
+- Para ditar, microfone e ditado do Windows habilitado no idioma desejado.
+
+Uma opção de instalação, com Node.js LTS e npm disponíveis no PowerShell:
+
+```powershell
+npm install -g @openai/codex@latest
+codex --version
+codex login
+codex login status
+```
+
+Escolha entrar com o ChatGPT. Se o CLI já usa essa conta, pule o login. Reinicie o Brisa após instalar o CLI. O botão **Conectar** também inicia o login pelo navegador. O Brisa usa a sessão do Codex CLI, separada do aplicativo ChatGPT Desktop. Não exige chave de API.
+
+Clique em **Verificar**. O programa envia ao modelo uma imagem de exemplo com um círculo vermelho e confere se a resposta indica sua posição. Essa consulta consome uso do plano, sem enviar a tela do computador. Um login salvo pode estar expirado.
+
+## Primeira tarefa
+
+Abra o Bloco de Notas em branco no monitor principal. Feche janelas e notificações com informações privadas.
+
+| Modo | Pedido de exemplo | Resultado esperado |
+| --- | --- | --- |
+| Só orientar | Onde fica o menu Arquivo? | Um marcador sobre o menu ou uma explicação. |
+| Controle | Digite Bom dia no campo ativo. | Uma prévia do texto para aprovação. |
+
+1. Digite o pedido ou use **Ditar**. Finalize o ditado e confira o texto.
+2. Clique em **Iniciar**. Há três segundos para ativar a janela de destino.
+3. Confira o alvo e o efeito proposto. Se a tela mudar ou o alvo estiver errado, pressione F9.
+4. Em modo de controle, F8 aprova somente a ação exibida. Após a execução, uma nova imagem permite avaliar o resultado e propor o passo seguinte.
+
+| Atalho | Efeito |
+| --- | --- |
+| F8 | Aprova uma ação ou fecha a indicação. |
+| F9 | Interrompe a sessão. As ações anteriores permanecem. |
+| Win + H | Inicia o ditado do Windows com o cursor no campo do pedido. |
+
+O controle permite cliques simples, duplos e direitos, rolagem, teclas selecionadas e digitação de uma linha com até 300 caracteres. Cada sessão dura até cinco minutos ou 12 ações. Não há suporte para arrastar, conversa contínua por voz ou controle de vários monitores.
+
+## Dados, segurança e limites
+
+**Iniciar envia o monitor principal inteiro**, inclusive o que aparece fora da janela ativa. A cada etapa, o Codex recebe a imagem, o pedido e o histórico de ações da tarefa. Isso vale também para o modo de orientação. O ditado segue as configurações de privacidade da Microsoft.
+
+O Brisa cria uma pasta temporária por consulta para o JPEG, o esquema JSON e a resposta. Tenta removê-la ao concluir ou cancelar. Um encerramento abrupto pode deixar arquivos em `%TEMP%`. O CLI é chamado em modo efêmero, com sandbox de leitura. Consulte o [guia de privacidade](LEIA-ME.md#privacidade-e-limites) e as políticas da sua conta.
+
+O modelo pode interpretar mal a interface ou seguir instruções exibidas por terceiros. A checagem da janela ativa não detecta alterações dentro da mesma janela. Evite senhas, pagamentos, terminais, tarefas administrativas e exclusão de arquivos. O teste automatizado não cobre o login interativo, a precisão em todos os aplicativos ou os efeitos reais de mouse e teclado.
+
+## Diagnóstico
+
+| Sintoma | O que verificar |
+| --- | --- |
+| Codex CLI não encontrado | Instale no Windows fora do WSL e reinicie o Brisa. Em instalações personalizadas, configure `BRISA_CODEX_EXE` com o caminho completo do binário oficial `codex.exe`. |
+| Sessão recusada ou expirada | Use **Conectar**, conclua o login e repita **Verificar**. Se o CLI usa uma chave, consulte o [guia](LEIA-ME.md) antes de trocar a sessão. |
+| Opção de execução desconhecida | Atualize o Codex CLI e confira a versão com `codex --version`. |
+| F8 ou F9 indisponível | Feche programas que registram os mesmos atalhos globais. |
+| Foco alterado ou entrada bloqueada | Ative a janela no monitor principal. Evite telas protegidas e aplicativos elevados. |
+
+## Compilar e testar localmente
+
+Clone o projeto e, no PowerShell do Windows com .NET Framework 4.8, execute:
+
+```powershell
+git clone https://github.com/mignoni/brisa.git
+cd brisa
+.\compilar.cmd
+.\Brisa.exe
+```
+
+O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.1.0`. Os arquivos ficam em `dist\0.1.0\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| [App.cs](App.cs) | Interface, marcadores, aprovação e cancelamento. |
+| [Brain.cs](Brain.cs) | Login, integração com Codex, esquema e validação das ações. |
+| [Desktop.cs](Desktop.cs) | Captura, coordenadas, verificação de foco e entrada do Windows. |
+| [Tests.cs](Tests.cs) | Testes de autenticação simulada, validação, coordenadas e estrutura nativa x64. |
+
+## Publicar uma versão
+
+O [workflow Windows x64](.github/workflows/windows.yml) usa o mesmo script de compilação local. Pull requests para `main`, pushes nessa branch e execuções manuais geram artefatos de teste por 14 dias. Compilações sem tag usam `0.0.0` e não publicam releases.
+
+Após revisar o commit, confirmar a compilação e testar o aplicativo, um mantenedor pode publicar uma nova versão com uma tag inédita. Exemplo:
+
+```powershell
+git switch main
+git pull --ff-only
+git tag -a v0.1.1 -m "Brisa 0.1.1"
+git push origin v0.1.1
+```
+
+O push de uma tag `vX.Y.Z` dispara a compilação no Windows. Se os testes e a verificação da versão passarem, um segundo job confere os hashes e publica os mesmos arquivos no GitHub Releases. Apenas o job de publicação recebe permissão de escrita. Tags `v0.*` geram pré-lançamentos. A partir de `v1.0.0`, as releases são estáveis. Para corrigir uma versão publicada, crie outra tag em vez de substituir os arquivos.
+
+## Contribuições e licença
+
+Ao relatar um erro, informe as versões do Windows, do Brisa e do Codex CLI e os passos para reproduzir com dados fictícios. Remova credenciais, dados privados e capturas sensíveis. Para mudanças de código, rode `compilar.cmd` e descreva o que foi testado no Windows.
+
+Código distribuído sob a [Apache License 2.0](LICENSE). O acesso ao Codex segue os termos do serviço.
