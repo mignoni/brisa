@@ -117,7 +117,7 @@ static class Voice {
         }
     }
     public static async Task<string> Decode(byte[] pcm,CancellationToken token) {
-        var info=new ProcessStartInfo(Cli,"-m model.bin -l pt -nt -np -t 4 -f -") {
+        var info=new ProcessStartInfo(Cli,"-m model.bin -l pt -nt -np -t 4 -sns --prompt \"Comandos em português para um computador Windows.\" -f -") {
             WorkingDirectory=root,UseShellExecute=false,RedirectStandardInput=true,
             RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true,StandardOutputEncoding=Encoding.UTF8
         };
@@ -132,7 +132,10 @@ static class Voice {
             try { await p.StandardInput.BaseStream.WriteAsync(data,0,data.Length,token); }
             finally { p.StandardInput.Close(); }
             string words=(await output).Trim();
-            await errors;
+            string diagnostic=await errors;
+#if TESTS
+            Console.WriteLine("Whisper: "+data.Length+" bytes, output="+words+" diagnostics="+diagnostic);
+#endif
             p.WaitForExit();
             token.ThrowIfCancellationRequested();
             if(p.ExitCode!=0) throw new InvalidDataException("O Whisper não iniciou. Verifique o Microsoft Visual C++ Redistributable x64. Código "+p.ExitCode);
