@@ -62,7 +62,8 @@ class Hint : Form {
 }
 
 class Brisa : Form {
-    TextBox prompt=new TextBox(), result=new TextBox();
+    TextBox prompt=new TextBox(), result=new TextBox(), replies=new TextBox();
+    string lastReply="";
     ComboBox mode=new ComboBox();
     CheckBox speak=new CheckBox();
     string conversation="";
@@ -85,11 +86,31 @@ class Brisa : Form {
         Controls.Add(control); return control;
     }
     Button ActionButton(string text,int x,int width,EventHandler click,bool primary=false) {
-        var b=Put(new Button(),x,342,width,44,text);
+        var b=Put(new Button(),x,226,width,44,text);
         b.FlatStyle=FlatStyle.Flat; b.FlatAppearance.BorderSize=0;
         b.BackColor=primary?blue:Color.FromArgb(228,233,249);
         b.ForeColor=primary?Color.White:ink;
         b.Cursor=Cursors.Hand; b.Click+=click; return b;
+    }
+    void HeaderLink(string title,int x,int width,EventHandler click) {
+        var link=Put(new LinkLabel(),x,19,width,32,title);
+        link.TextAlign=ContentAlignment.MiddleRight;
+        link.LinkColor=blue;
+        link.LinkBehavior=LinkBehavior.HoverUnderline;
+        link.Click+=click;
+    }
+    internal void ShowReply(string message,bool transcript=false) {
+        if(IsDisposed || String.IsNullOrWhiteSpace(message)) return;
+        message=message.Trim();
+        if(transcript && message==lastReply) return;
+        lastReply=message;
+        if(replies.TextLength>48000) {
+            int cut=replies.Text.IndexOf("\r\n\r\n",12000,StringComparison.Ordinal);
+            if(cut>=0) replies.Text=replies.Text.Substring(cut+4);
+        }
+        replies.AppendText((replies.TextLength==0?"":"\r\n\r\n")+message);
+        replies.SelectionStart=replies.TextLength;
+        replies.ScrollToCaret();
     }
     public Brisa() {
         Text="Brisa   •   Assistente para Windows";
@@ -98,46 +119,46 @@ class Brisa : Form {
         AutoScaleMode=AutoScaleMode.None;
         Font=new Font("Segoe UI",15,GraphicsUnit.Pixel);
         BackColor=Color.FromArgb(247,249,255);
-        ClientSize=new Size(566,565);
-        Put(new Label(),24,14,220,48,"Brisa").Font=new Font("Segoe UI",32,FontStyle.Bold,GraphicsUnit.Pixel);
-        Put(new Label(),318,30,225,27,"F8  Aprovar     /     F9  Parar").TextAlign=ContentAlignment.MiddleRight;
-        Put(new Label(),26,69,510,25,"O que você quer fazer?");
-        prompt.Multiline=true; prompt.ScrollBars=ScrollBars.Vertical;
-        Put(prompt,27,96,512,83,""); prompt.MaxLength=2000;
-        Put(mode,27,187,308,31,"");
-        mode.DropDownStyle=ComboBoxStyle.DropDownList;
-        mode.Items.AddRange(new object[]{"Só orientar","Confirmar cada ação com F8","Automático • executar sem F8"});
-        mode.SelectedIndex=0;
-        Put(speak,350,184,195,31,"Falar respostas");
-        Put(new Label(),26,226,260,24,"Conta do ChatGPT via Codex CLI");
-        var login=ActionButton("Conectar",290,119,delegate { Account(true); });
-        login.Top=223;
-        var check=ActionButton("Verificar",420,119,delegate { Account(false); });
-        check.Top=223;
-        Put(new Label(),26,251,260,25,"Use o login do navegador.");
-        Put(continuous,27,278,220,29,"Voz contínua ao iniciar").Checked=true;
-        Put(level,265,285,270,12,"");
-        Put(new Label(),27,310,518,28,"Com voz ativa, o Codex recebe áudio contínuo. F9 desliga.");
-        stop=ActionButton("Parar voz • F9",27,149,delegate { StopAll(); });
-        stop.Enabled=false;
-        ActionButton("Testar guia",187,135,delegate { if(listening==null) Run(true); });
-        ActionButton("Iniciar",333,206,delegate { StartClicked(); },true);
-        var clear=ActionButton("Nova conversa",27,180,delegate {
-            if(!busy) { turn++; queued=null; previousRequest=conversation=""; prompt.Clear(); result.Text="Pronto para outro pedido."; prompt.Focus(); }
+        ClientSize=new Size(566,528);
+        Put(new Label(),23,12,180,44,"Brisa").Font=new Font("Segoe UI",30,FontStyle.Bold,GraphicsUnit.Pixel);
+        HeaderLink("Nova conversa",281,142,delegate {
+            if(busy) return;
+            turn++; queued=null; previousRequest=conversation=lastReply="";
+            prompt.Clear(); replies.Clear(); result.Text="Pronto para outro pedido."; prompt.Focus();
         });
-        clear.Top=396;
-        var testVoice=ActionButton("Testar voz",217,112,delegate { Account(false,true); });
-        testVoice.Top=396;
-        Put(status,337,395,205,51,"Microfone desligado");
+        HeaderLink("Conectar",432,107,delegate { Account(); });
+        Put(new Label(),25,65,510,24,"O que você quer fazer?");
+        prompt.Multiline=true; prompt.ScrollBars=ScrollBars.Vertical;
+        Put(prompt,27,93,512,76,""); prompt.MaxLength=2000;
+        prompt.AccessibleName="Pedido"; ActiveControl=prompt;
+        Put(mode,27,185,202,31,"");
+        mode.AccessibleName="Modo de execução";
+        mode.DropDownStyle=ComboBoxStyle.DropDownList;
+        mode.Items.AddRange(new object[]{"Só orientar","Confirmar com F8","Automático • sem F8"});
+        mode.SelectedIndex=2;
+        Put(continuous,245,181,138,32,"Voz contínua").Checked=true;
+        Put(speak,387,181,155,32,"Falar respostas");
+        ActionButton("Iniciar",27,330,delegate { StartClicked(); },true);
+        stop=ActionButton("Parar • F9",369,170,delegate { StopAll(); });
+        stop.Enabled=false;
+        Put(status,26,280,320,24,"Microfone desligado");
+        status.AutoEllipsis=true;
+        Put(level,361,286,178,10,"");
+        Put(new Label(),25,318,512,24,"Respostas").Font=new Font(Font,FontStyle.Bold);
+        replies.Multiline=true; replies.ReadOnly=true; replies.BackColor=Color.White;
+        replies.ScrollBars=ScrollBars.Vertical; replies.AccessibleName="Respostas";
+        Put(replies,27,346,512,105,"");
         result.Multiline=true; result.ReadOnly=true; result.ScrollBars=ScrollBars.Vertical;
         result.BorderStyle=BorderStyle.None; result.BackColor=BackColor;
-        Put(result,27,451,512,102,"Experimente no modo Automático: abra a Calculadora e calcule 25 vezes 8. Use apenas em tarefas de baixo risco.");
+        result.AccessibleName="Avisos";
+        Put(result,27,464,512,58,"O Codex recebe a tela a cada etapa e áudio enquanto a voz estiver ativa.");
+        result.ForeColor=Color.FromArgb(70,82,111);
         float scale;
         using(var g=CreateGraphics()) scale=g.DpiX/96f;
-        scale=Math.Min(scale,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-55)/565f,(Screen.PrimaryScreen.WorkingArea.Width-24)/566f));
+        scale=Math.Min(scale,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-55)/528f,(Screen.PrimaryScreen.WorkingArea.Width-24)/566f));
         Scale(new SizeF(scale,scale));
         Font=new Font("Segoe UI",15*scale,GraphicsUnit.Pixel);
-        Controls[0].Font=new Font("Segoe UI",32*scale,FontStyle.Bold,GraphicsUnit.Pixel);
+        Controls[0].Font=new Font("Segoe UI",30*scale,FontStyle.Bold,GraphicsUnit.Pixel);
         FormClosing+=delegate { StopAll(); };
     }
     protected override void WndProc(ref Message m) {
@@ -171,7 +192,7 @@ class Brisa : Form {
     void StartClicked() {
         if(busy || queued!=null) return;
         if(!continuous.Checked || ready) {
-            if(!String.IsNullOrWhiteSpace(prompt.Text)) Run(false);
+            if(!String.IsNullOrWhiteSpace(prompt.Text)) Run();
             else if(!ready) result.Text="Digite um pedido ou marque Voz contínua.";
             return;
         }
@@ -197,10 +218,12 @@ class Brisa : Form {
                 ready=true;
                 status.Text="Ouvindo • F9 desliga";
                 result.Text="Ouvindo pelo Realtime. Diga “cancelar” para parar a tarefa ou pressione F9 para desligar.";
-                if(!String.IsNullOrWhiteSpace(prompt.Text)) Run(false);
+                if(!String.IsNullOrWhiteSpace(prompt.Text)) Run();
             },(text,final)=>{
                 if(ready && !token.IsCancellationRequested) Heard(text,final);
-            },()=>speak.Checked,output=>say=output,token);
+            },()=>speak.Checked,output=>say=output,token,text=>{
+                if(ready && life==listening && !token.IsCancellationRequested) ShowReply(text,true);
+            });
         } catch(Exception ex) {
             if(!token.IsCancellationRequested) failure=ex is InvalidDataException?ex.Message:
                 "Falha ao preparar voz ("+ex.GetType().Name+"). Confira a rede e o microfone. Desmarque Voz contínua para usar texto.";
@@ -245,15 +268,16 @@ class Brisa : Form {
         while(current==turn && busy && !IsDisposed) await Task.Delay(30);
         if(current!=turn || IsDisposed || queued==null) return;
         queued=null;
-        Run(false);
+        Run();
     }
-    async Task Answer(Codex cli,string message,CancellationToken token) {
-        result.Text=message;
+    async Task Answer(string message,CancellationToken token) {
+        ShowReply(message);
+        result.Clear();
         Show(); Activate();
         if(!speak.Checked) return;
         if(ready && say!=null) {
             try { await say(message); }
-            catch(Exception) { if(!token.IsCancellationRequested) result.Text=message+"\r\nFalha ao enviar a resposta ao Realtime."; }
+            catch(Exception) { if(!token.IsCancellationRequested) result.Text="Falha ao enviar a resposta ao Realtime."; }
             return;
         }
         using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(token)) {
@@ -261,77 +285,50 @@ class Brisa : Form {
             playing=true;
             status.Text="Falando • F9 para";
             try { await Task.Run(()=>Voice.Speak(message,timeout.Token),timeout.Token); }
-            catch(Exception) { if(!token.IsCancellationRequested) result.Text=message+"\r\nVoz de saída indisponível."; }
+            catch(Exception) { if(!token.IsCancellationRequested) result.Text="Voz de saída indisponível."; }
             finally { playing=false; status.Text=ready?"Ouvindo • F9 desliga":"Microfone desligado"; }
         }
     }
-    async void Account(bool login,bool audio=false) {
-        if(listening!=null) { result.Text="Desligue a voz com F9 antes de verificar a conta."; return; }
+    async void Account() {
+        if(listening!=null) { result.Text="Desligue a voz com F9 antes de conectar."; return; }
         if(busy) return;
         busy=true;
         session=new CancellationTokenSource(TimeSpan.FromMinutes(3));
         try {
             result.Text="Localizando o Codex…";
             var cli=await Task.Run(()=>new Codex());
-            if(audio) {
-                var handle=Handle;
-                if(!Desktop.RegisterHotKey(handle,2,0x4000,120)) { result.Text="F9 indisponível. Libere o atalho e tente novamente."; return; }
-                stop.Enabled=true;
-                try {
-                    status.Text="Conectando ao Realtime…";
-                    result.Text="Teste com microfone. Aguarde para falar. F9 cancela.";
-                    await cli.Verify(session.Token);
-                    string words=await CodexAudio.Run(cli,handle,peak=>{
-                        level.Value=peak;
-                        status.Text="Ouvindo • F9 desliga";
-                        result.Text="Fale uma frase agora. O teste envia áudio ao Codex e não executa comandos.";
-                    },null,null,null,session.Token);
-                    result.Text="O Realtime ouviu: "+words+"\r\nTeste encerrado. Para continuar, marque Voz contínua e clique em Iniciar.";
-                } finally {
-                    Desktop.UnregisterHotKey(handle,2);
-                    if(!IsDisposed) { status.Text="Microfone desligado"; level.Value=0; stop.Enabled=false; }
-                }
-            } else if(login) {
-                result.Text="Conclua o login no navegador. Se ele não abrir, use codex login no PowerShell e depois clique em Verificar.";
-                await cli.Login(session.Token);
-                result.Text="Login registrado no Codex. Clique em Verificar para testar o acesso ao modelo.";
-            } else {
-                result.Text="Testando o Codex com uma imagem de exemplo, sem capturar sua tela…";
-                await cli.TestVision(session.Token);
-                result.Text="Teste aprovado. O Codex respondeu e localizou o alvo na imagem de exemplo. Mouse e teclado não foram testados.";
-            }
-
+            result.Text="Conclua o login no navegador. Se ele não abrir, use codex login no PowerShell.";
+            await cli.Login(session.Token);
+            await cli.Verify(session.Token);
+            result.Text="ChatGPT conectado. Clique em Iniciar.";
         } catch(InvalidDataException ex) { result.Text=ex.Message; }
-        catch(OperationCanceledException) { result.Text=audio?"Teste de voz interrompido.":"Tempo esgotado. Tente conectar novamente."; }
+        catch(OperationCanceledException) { result.Text="Tempo esgotado. Tente conectar novamente."; }
         catch(Exception) { result.Text="Não foi possível abrir o Codex CLI. Confira a instalação no LEIA-ME."; }
         finally { session.Dispose(); session=null; busy=false; }
     }
-    async void Run(bool demo) {
+    async void Run() {
         if(busy) return;
         int requestTurn=turn;
         string task=prompt.Text.Trim();
         bool readOnly=mode.SelectedIndex==0;
-        bool auto=!demo && mode.SelectedIndex==2;
+        bool auto=mode.SelectedIndex==2;
         if(auto && conversation!="") task=conversation+"\nResposta do usuário: "+task;
         else if(ready && previousRequest!="" && previousRequest!=task)
             task="Contexto anterior, não repita ações: "+Brain.Json(previousRequest)+"\nPedido atual, substitui o anterior: "+task;
         if(ready) previousRequest=prompt.Text.Trim();
         conversation="";
-        if(!demo && String.IsNullOrWhiteSpace(prompt.Text)) { result.Text="Digite ou dite seu pedido."; return; }
-        busy=true;
+        if(String.IsNullOrWhiteSpace(prompt.Text)) { result.Text="Digite ou dite seu pedido."; return; }
+        busy=true; stop.Enabled=true;
         session=new CancellationTokenSource(TimeSpan.FromMinutes(5));
         var token=session.Token;
         var handle=Handle;
         string history="",last="";
         int repeats=0;
         try {
-            Codex cli=null;
-            if(!demo) {
-                result.Text="Verificando o login do ChatGPT…";
-                cli=await Task.Run(()=>new Codex());
-                await cli.Verify(token);
-                token.ThrowIfCancellationRequested();
-            }
+            result.Text="Verificando o login do ChatGPT…";
+            var cli=await Task.Run(()=>new Codex());
+            await cli.Verify(token);
+            token.ThrowIfCancellationRequested();
             if((!auto && !Desktop.RegisterHotKey(handle,1,0x4000,119)) || (listening==null && !Desktop.RegisterHotKey(handle,2,0x4000,120)))
                 throw new InvalidDataException("F8 ou F9 indisponível. Feche outros programas que usam esses atalhos.");
             Hide();
@@ -343,23 +340,19 @@ class Brisa : Form {
                     hint.Opacity=0;
                     await Task.Delay(auto?80:280,token);
                     var window=Desktop.GetForegroundWindow();
-                    Step step;
-                    if(demo) step=new Step {action="point",message="Este círculo mostra o alvo. O teste não captura sua tela nem envia dados.",x=500,y=500,value=""};
-                    else {
-                        Desktop.Check(window,bounds,token);
-                        if(auto) Automatic.Guard(window);
-                        byte[] image=Desktop.Capture(bounds);
-                        hint.Present(bounds,"BRISA   /   Etapa "+i,"Analisando a tela…",ready?"Ouvindo • fale para mudar ou F9 para desligar":"F9   Parar e editar o pedido");
-                        step=await cli.Ask(task,history,image,readOnly,token,auto);
-                        Desktop.Check(window,bounds,token);
-                    }
+                    Desktop.Check(window,bounds,token);
+                    if(auto) Automatic.Guard(window);
+                    byte[] image=Desktop.Capture(bounds);
+                    hint.Present(bounds,"BRISA   /   Etapa "+i,"Analisando a tela…",ready?"Ouvindo • fale para mudar ou F9 para desligar":"F9   Parar e editar o pedido");
+                    var step=await cli.Ask(task,history,image,readOnly,token,auto);
+                    Desktop.Check(window,bounds,token);
                     token.ThrowIfCancellationRequested();
                     result.Text=step.message;
                     if(step.action=="done" || step.action=="ask") {
                         hint.Hide();
                         conversation=step.action=="ask"?task+"\nPergunta do Brisa: "+step.message:"";
                         if(step.action=="ask") prompt.Clear();
-                        await Answer(cli,step.message,token);
+                        await Answer(step.message,token);
                         return;
                     }
                     if(auto) {
@@ -367,7 +360,7 @@ class Brisa : Form {
                             hint.Present(bounds,"BRISA",step.message,"F9   Fechar",Desktop.Target(bounds,step));
                             await Task.Delay(3500,token);
                             hint.Hide();
-                            await Answer(cli,step.message,token);
+                            await Answer(step.message,token);
                             return;
                         }
                         string signature=step.action+"|"+step.x+"|"+step.y+"|"+step.value;
@@ -391,7 +384,7 @@ class Brisa : Form {
                         point?"F8   Fechar      F9   Parar":"F8   Executar esta ação      F9   Parar e editar",
                         step.Pointer?(Point?)Desktop.Target(bounds,step):null);
                     await Approve(token);
-                    if(point) return;
+                    if(point) { ShowReply(step.message); result.Clear(); return; }
                     hint.Opacity=0;
                     await Task.Delay(220,token);
                     await Desktop.Act(step,bounds,window,token);
@@ -408,6 +401,7 @@ class Brisa : Form {
             Desktop.UnregisterHotKey(handle,1); if(listening==null) Desktop.UnregisterHotKey(handle,2);
             session.Dispose(); session=null; busy=false;
             if(!IsDisposed) {
+                stop.Enabled=listening!=null;
                 if(ready && turn==requestTurn && queued==null) prompt.Clear();
                 Show(); Activate(); prompt.Focus();
             }

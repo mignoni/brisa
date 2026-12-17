@@ -72,8 +72,12 @@ class Tests {
                     app.Show();
                     app.Controls.OfType<System.Windows.Forms.CheckBox>().Single(x=>x.Text.StartsWith("Voz")).Checked=false;
                     var combo=app.Controls.OfType<System.Windows.Forms.ComboBox>().Single();
-                    combo.SelectedIndex=2;
+                    Assert(combo.SelectedIndex==2);
+                    Assert(!app.Controls.OfType<System.Windows.Forms.CheckBox>().Single(x=>x.Text=="Falar respostas").Checked);
+                    Assert(!app.Controls.OfType<System.Windows.Forms.Button>().Any(x=>x.Text.StartsWith("Testar") || x.Text=="Verificar"));
                     var boxes=app.Controls.OfType<System.Windows.Forms.TextBox>();
+                    var replies=boxes.Single(x=>x.AccessibleName=="Respostas");
+                    Assert(replies.ReadOnly);
                     boxes.Single(x=>!x.ReadOnly).Text="Teste automático";
                     var button=app.Controls.OfType<System.Windows.Forms.Button>().Single(x=>x.Text=="Iniciar");
                     for(int trial=0;trial<3;trial++) {
@@ -87,16 +91,23 @@ class Tests {
                             app.Heard("troque",false);
                             app.Heard("novo pedido",true);
                             for(int i=0;i<50 && !app.Visible;i++) await Task.Delay(50);
+                            Assert(replies.Text.Contains("Teste"));
                             Assert(app.Visible && field.Text=="");
                             for(int i=0;i<80 && app.Visible;i++) await Task.Delay(50);
                             Assert(!app.Visible);
                             target.Activate(); field.Focus();
                         }
                         for(int i=0;i<150 && !app.Visible;i++) await Task.Delay(100);
-                        Console.WriteLine("Result: "+boxes.Single(x=>x.ReadOnly).Text+" Field: "+field.Text);
+                        Console.WriteLine("Result: "+replies.Text+" Field: "+field.Text);
+                        Assert(replies.Text.Contains("Teste"));
                         Assert(app.Visible && field.Text==(trial==0?"Olá Brisa!":trial==1?"":"Novo"));
                     }
-                    Console.WriteLine("Auto and cancel verified");
+                    var previous=replies.Text;
+                    app.ShowReply("Teste",true);
+                    Assert(replies.Text==previous);
+                    app.ShowReply("Fala do assistente",true);
+                    Assert(replies.Text.StartsWith(previous) && replies.Text.EndsWith("Fala do assistente"));
+                    Console.WriteLine("Automatic mode, cancel and silent replies verified");
                 }
             } catch(Exception e) {error=e;}
             finally {target.Close();}
@@ -186,14 +197,14 @@ class Tests {
             Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);
             var cli=new Codex();
             using(var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(10))) {
-                string events="";
+                string events="",spoken="";
                 try {
                     CodexAudio.Connect(cli,"offer",s=>events+=s,(s,final)=>{
                         events+=final?s:"~";
                         if(Voice.StopWord(s)) timeout.Cancel();
-                    },timeout.Token).GetAwaiter().GetResult();
+                    },timeout.Token,null,text=>spoken=text).GetAwaiter().GetResult();
                 } catch(OperationCanceledException) {}
-                Assert(events=="answer~usercancelar");
+                Assert(events=="answer~usercancelar" && spoken=="assistant");
             }
             Environment.SetEnvironmentVariable("BRISA_FIXTURE","fail");
             Reject(()=>CodexAudio.Connect(cli,"offer",s=>{},null,System.Threading.CancellationToken.None).GetAwaiter().GetResult());

@@ -61,7 +61,7 @@ static class CodexAudio {
                     msg.Contains("unsupported") || msg.Contains("unknown variant") || msg.Contains("invalid params") ||
                     msg.Contains("unknown field") || msg.Contains("not supported") || msg.Contains("model_not_found")) {
                 retry=start && protocol=="v3" && !request;
-                hint="Protocolo ou modelo recusado. Atualize o Codex e tente Testar voz.";
+                hint="Protocolo ou modelo recusado. Atualize o Codex e clique em Iniciar.";
             } else if(rpc=="-32601" || msg.Contains("method not found"))
                 hint="Este CLI não reconheceu o método. Atualize o Codex.";
             else if(request)
@@ -90,9 +90,9 @@ static class CodexAudio {
             if(Convert.ToString(packet.id)==id.ToString()) return packet.result;
         }
     }
-    static async Task<string> Stream(Process server,Attempt attempt,Action<Func<string,Task>> output,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
+    static async Task<string> Stream(Process server,Attempt attempt,Action<Func<string,Task>> output,Action<string> transcript,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
         var writer=new StreamWriter(server.StandardInput.BaseStream,new UTF8Encoding(false)) {AutoFlush=true};
-        var init=await Call(server,attempt,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.4.1\"},\"capabilities\":{\"experimentalApi\":true}",token);
+        var init=await Call(server,attempt,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.4.2\"},\"capabilities\":{\"experimentalApi\":true}",token);
         await writer.WriteLineAsync("{\"method\":\"initialized\",\"params\":{}}");
         var version=Regex.Match(init.userAgent??"",@"/(\d{1,4}\.\d{1,4}\.\d{1,4})\b");
         if(version.Success) attempt.cli=" • CLI "+version.Groups[1].Value;
@@ -119,7 +119,10 @@ static class CodexAudio {
                 answer(b.sdp);
                 negotiated=true;
             }
-            if(!negotiated || b.role!="user") continue;
+            if(!negotiated) continue;
+            if(b.role=="assistant" && p.method=="thread/realtime/transcript/done" && transcript!=null)
+                transcript(b.text);
+            if(b.role!="user") continue;
             if(p.method=="thread/realtime/transcript/delta" && heard!=null && !String.IsNullOrEmpty(b.delta))
                 heard("Detectei fala…",false);
             if(p.method!="thread/realtime/transcript/done" || String.IsNullOrWhiteSpace(b.text)) continue;
@@ -128,18 +131,18 @@ static class CodexAudio {
             heard(b.text.Trim(),true);
         }
     }
-    internal static async Task<string> Connect(Codex cli,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token,Action<Func<string,Task>> output=null) {
+    internal static async Task<string> Connect(Codex cli,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token,Action<Func<string,Task>> output=null,Action<string> transcript=null) {
         var first=new Attempt("v3");
-        try { return await Start(first,cli,offer,answer,heard,token,output); }
+        try { return await Start(first,cli,offer,answer,heard,token,output,transcript); }
         catch(InvalidDataException) { if(!first.retry) throw; }
         // No SDP answer has been applied, so the original local offer is still valid.
         token.ThrowIfCancellationRequested();
-        try { return await Start(new Attempt("v1"),cli,offer,answer,heard,token,output); }
+        try { return await Start(new Attempt("v1"),cli,offer,answer,heard,token,output,transcript); }
         catch(InvalidDataException ex) {
             throw new InvalidDataException(ex.Message+"\r\nTentativa anterior em v3 • "+first.reason);
         }
     }
-    static async Task<string> Start(Attempt attempt,Codex cli,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token,Action<Func<string,Task>> output) {
+    static async Task<string> Start(Attempt attempt,Codex cli,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token,Action<Func<string,Task>> output,Action<string> transcript) {
         var info=cli.StartInfo("app-server --disable shell_tool --disable apps --disable hooks -c web_search=disabled -c forced_login_method=chatgpt -c sandbox_mode=read-only -c approval_policy=never",Path.GetTempPath());
         token.ThrowIfCancellationRequested();
         using(var server=Process.Start(info)) {
@@ -149,25 +152,25 @@ static class CodexAudio {
             using(token.Register(kill)) {
                 try {
                     server.BeginErrorReadLine();
-                    return await Stream(server,attempt,output,offer,answer,heard,token);
+                    return await Stream(server,attempt,output,transcript,offer,answer,heard,token);
                 } finally { kill(); }
             }
         }
     }
-    internal static async Task<string> Run(Codex cli,IntPtr handle,Action<int> level,Action<string,bool> heard,Func<bool> speak,Action<Func<string,Task>> output,CancellationToken token) {
-        bool test=heard==null, audible=false;
+    internal static async Task<string> Run(Codex cli,IntPtr handle,Action<int> level,Action<string,bool> heard,Func<bool> speak,Action<Func<string,Task>> output,CancellationToken token,Action<string> transcript) {
+        bool audible=false;
         using(var life=CancellationTokenSource.CreateLinkedTokenSource(token))
         using(var media=new WebAudio()) {
             life.CancelAfter(TimeSpan.FromSeconds(45));
             try {
                 string offer=await media.Open(handle,false,peak=>{
                     if(life.IsCancellationRequested) return;
-                    if(!test) life.CancelAfter(Timeout.Infinite);
-                    if(!test && audible!=speak()) { audible=speak(); media.Send(audible?"sound":"silent"); }
+                    life.CancelAfter(Timeout.Infinite);
+                    if(audible!=speak()) { audible=speak(); media.Send(audible?"sound":"silent"); }
                     level(peak);
                 },life.Token);
                 await Task.Yield();
-                var session=Connect(cli,offer,s=>media.Send("answer:"+s),heard,life.Token,output);
+                var session=Connect(cli,offer,s=>media.Send("answer:"+s),heard,life.Token,output,transcript);
                 if(await Task.WhenAny(session,media.Failure.Task)==media.Failure.Task) {
                     life.Cancel();
                     try { await session; } catch(Exception) {}
@@ -177,7 +180,7 @@ static class CodexAudio {
             } catch(Exception e) {
                 token.ThrowIfCancellationRequested();
                 if(life.IsCancellationRequested && !media.Failure.Task.IsCompleted)
-                    throw new InvalidDataException("O Realtime não conectou ou não transcreveu o teste em 45 segundos. Confira a rede e a versão do Codex.");
+                    throw new InvalidDataException("O Realtime não conectou em 45 segundos. Confira a rede e a versão do Codex.");
                 if(e is InvalidDataException) throw;
                 throw new InvalidDataException("Falha no Realtime ("+e.GetType().Name+"). Confira o Microsoft Edge WebView2 Runtime e o Codex CLI.");
             } finally { life.Cancel(); }

@@ -172,7 +172,7 @@ class Codex {
             if(process.ExitCode!=0) {
                 if(args=="login status") return "";
                 if(AuthenticationFailed(report))
-                    throw new InvalidDataException("O servidor recusou a sessão do Codex. Clique em Conectar para entrar novamente e depois em Verificar.");
+                    throw new InvalidDataException("O servidor recusou a sessão do Codex. Clique em Conectar para entrar novamente e depois em Iniciar.");
                 if(report.Contains("unexpected argument") || report.Contains("Unknown feature"))
                     throw new InvalidDataException("Atualize o Codex CLI. Esta versão não reconhece as opções de execução.");
                 if(report.Contains("usage limit") || report.Contains("quota"))
@@ -189,15 +189,6 @@ class Codex {
     }
     internal static bool OnTarget(Step step) {
         return step.action=="point" && Math.Abs(step.x-750)<=60 && Math.Abs(step.y-250)<=80;
-    }
-    public async Task TestVision(CancellationToken token) {
-        await Verify(token);
-        using(var file=typeof(Codex).Assembly.GetManifestResourceStream("alvo.jpg"))
-        using(var buffer=new MemoryStream()) {
-            file.CopyTo(buffer);
-            var step=await Ask("Indique com point o centro do círculo vermelho.","",buffer.ToArray(),true,token);
-            if(!OnTarget(step)) throw new InvalidDataException("O Codex respondeu, mas não localizou o alvo com precisão. Mantenha Só orientar ativado.");
-        }
     }
     internal static bool ChatGPT(string report) {
         foreach(string line in report.Split('\n'))
