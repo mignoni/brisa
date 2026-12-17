@@ -139,7 +139,7 @@ class Tests {
         Exception failure=null;
         using(var form=new System.Windows.Forms.Form()) {
             form.Shown+=async delegate {
-                try { await Loopback(form.Handle); }
+                try { await Loopback(form.Handle,true); await Loopback(form.Handle,false); }
                 catch(Exception e) { failure=e; }
                 finally { form.Close(); }
             };
@@ -147,17 +147,20 @@ class Tests {
         }
         if(failure!=null) throw failure;
     }
-    static async Task Loopback(IntPtr handle) {
+    static async Task Loopback(IntPtr handle,bool sample) {
         using(var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30)))
         using(var media=new WebAudio()) {
             var received=new TaskCompletionSource<bool>();
             using(timeout.Token.Register(()=>received.TrySetCanceled())) {
-                var offer=await media.Open(handle,true,p=>{},timeout.Token);
+                int max=0;
+                var offer=await media.Open(handle,sample,p=>max=Math.Max(max,p),timeout.Token);
                 Assert(offer.Contains("m=audio"));
                 await Task.Yield();
                 await media.Loopback(received);
                 await received.Task;
-                Assert(media.Connected);
+                for(int i=0;i<30 && max==0;i++) await Task.Delay(100);
+                Assert(media.Connected && max>0);
+                await Task.Yield();
             }
         }
     }

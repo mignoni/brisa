@@ -32,8 +32,13 @@ sealed class WebAudio : IDisposable {
                 const timer=setInterval(async()=>{
                     const stats=await peer.getStats();
                     for(const report of stats.values()) {
-                        if(report.type==='inbound-rtp' && report.kind==='audio' && report.packetsReceived>0 && report.totalAudioEnergy>0) {
-                            clearInterval(timer);send('received');
+                        if(report.type==='inbound-rtp' && report.kind==='audio' && report.packetsReceived>=20) {
+                            // Hosted runners can receive Opus without an audio output device.
+                            // Compare payload to the 3-byte silent frames and check the input meter separately.
+                            send('rtp:'+report.packetsReceived+':'+report.bytesReceived+':'+report.totalAudioEnergy);
+                            if(report.bytesReceived>report.packetsReceived*10 || report.totalAudioEnergy>0) {
+                                clearInterval(timer);send('received');
+                            }
                         }
                     }
                 },200);
@@ -63,7 +68,11 @@ sealed class WebAudio : IDisposable {
             loader=path;
         }
         var profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Brisa","WebView2");
-        var options=new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling");
+        string flags="--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling";
+#if TESTS
+        flags+=" --use-fake-device-for-media-stream";
+#endif
+        var options=new CoreWebView2EnvironmentOptions(flags);
         var env=await CoreWebView2Environment.CreateAsync(null,profile,options);
         token.ThrowIfCancellationRequested();
         controller=await env.CreateCoreWebView2ControllerAsync(handle);
