@@ -1,0 +1,106 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Web.WebView2.Core;
+
+static class Embedded {
+    public static byte[] Read(string name) {
+        using(var s=typeof(Embedded).Assembly.GetManifestResourceStream(name))
+        using(var b=new MemoryStream()) { s.CopyTo(b); return b.ToArray(); }
+    }
+    public static void Install() {
+        AppDomain.CurrentDomain.AssemblyResolve+=(sender,e)=>
+            new AssemblyName(e.Name).Name=="Microsoft.Web.WebView2.Core"?Assembly.Load(Read("Core.dll")):null;
+    }
+}
+
+// All WebView2 calls and callbacks run on the WinForms UI thread.
+sealed class WebAudio : IDisposable {
+    const string Page="https://brisa.invalid/";
+    static string loader;
+#if TESTS
+    internal Task Loopback(TaskCompletionSource<bool> received) {
+        web.WebMessageReceived+=(s,e)=>{ if(e.TryGetWebMessageAsString()=="received") received.TrySetResult(true); };
+        return web.ExecuteScriptAsync(@"(async()=>{
+            const peer=window.peer=new RTCPeerConnection();
+            peer.ontrack=e=>{
+                const meter=context.createAnalyser();
+                context.createMediaStreamSource(e.streams[0]).connect(meter);
+                const samples=new Float32Array(meter.fftSize);
+                const timer=setInterval(()=>{
+                    meter.getFloatTimeDomainData(samples);
+                    if(samples.some(n=>Math.abs(n)>0.005)){
+                        clearInterval(timer);send('received');
+                    }
+                },50);
+            };
+            while(pc.iceGatheringState!=='complete') await new Promise(r=>setTimeout(r,50));
+            await peer.setRemoteDescription(pc.localDescription);
+            await peer.setLocalDescription(await peer.createAnswer());
+            while(peer.iceGatheringState!=='complete') await new Promise(r=>setTimeout(r,50));
+            await pc.setRemoteDescription(peer.localDescription);
+        })()");
+    }
+#endif
+    CoreWebView2Controller controller;
+    CoreWebView2 web;
+    readonly TaskCompletionSource<string> offer=new TaskCompletionSource<string>();
+    public readonly TaskCompletionSource<bool> Failure=new TaskCompletionSource<bool>();
+    public bool Connected {get;private set;}
+    public void Send(string message) { if(web!=null) web.PostWebMessageAsString(message); }
+    void Fail(string message) {
+        Failure.TrySetException(new InvalidDataException(message));
+    }
+    public async Task<string> Open(IntPtr handle,bool test,Action<int> level,CancellationToken token) {
+        if(loader==null) {
+            var path=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"Brisa-"+Guid.NewGuid().ToString("N"))).FullName;
+            File.WriteAllBytes(Path.Combine(path,"WebView2Loader.dll"),Embedded.Read("Loader.dll"));
+            CoreWebView2Environment.SetLoaderDllFolderPath(path);
+            loader=path;
+        }
+        var profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Brisa","WebView2");
+        var options=new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+        var env=await CoreWebView2Environment.CreateAsync(null,profile,options);
+        token.ThrowIfCancellationRequested();
+        controller=await env.CreateCoreWebView2ControllerAsync(handle);
+        token.ThrowIfCancellationRequested();
+        controller.IsVisible=false;
+        web=controller.CoreWebView2;
+        web.Settings.AreDevToolsEnabled=false;
+        web.Settings.AreHostObjectsAllowed=false;
+        web.NavigationStarting+=(s,e)=>e.Cancel=e.Uri!=Page;
+        web.NewWindowRequested+=(s,e)=>e.Handled=true;
+        web.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+        web.WebResourceRequested+=(s,e)=>{
+            bool ok=e.Request.Uri==Page;
+            e.Response=env.CreateWebResourceResponse(ok?new MemoryStream(Embedded.Read("Realtime.html")):null,
+                ok?200:403,ok?"OK":"Forbidden","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+        };
+        web.PermissionRequested+=(s,e)=>{
+            e.SavesInProfile=false;
+            e.State=!test && e.Uri==Page && e.PermissionKind==CoreWebView2PermissionKind.Microphone?
+                CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;
+        };
+        web.ProcessFailed+=(s,e)=>Fail("O WebView2 parou durante a chamada. Reinicie o Brisa.");
+        web.WebMessageReceived+=(s,e)=>{
+            if(e.Source!=Page || token.IsCancellationRequested) return;
+            var m=e.TryGetWebMessageAsString();
+            int peak;
+            if(m=="loaded") Send("start:"+(test?Convert.ToBase64String(Embedded.Read("abrir.pcm")):""));
+            else if(m.StartsWith("offer:")) offer.TrySetResult(m.Substring(6));
+            else if(m=="ready") { Connected=true; level(0); }
+            else if(m.StartsWith("level:") && Int32.TryParse(m.Substring(6),out peak) && peak>=0 && peak<=100) level(peak);
+            else if(m=="mic") Fail("Microfone indisponível. Confira a entrada e a permissão para aplicativos da área de trabalho no Windows.");
+            else if(m=="failed") Fail("Falha no WebRTC. Verifique a rede, o firewall e o WebView2.");
+        };
+        web.Navigate(Page);
+        using(token.Register(()=>offer.TrySetCanceled())) {
+            await Task.WhenAny(offer.Task,Failure.Task);
+            if(Failure.Task.IsCompleted) await Failure.Task;
+            return await offer.Task;
+        }
+    }
+    public void Dispose() { web=null; if(controller!=null) controller.Close(); }
+}

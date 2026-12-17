@@ -6,14 +6,10 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-// One ephemeral turn per utterance. Only an assistant's structured final reply
-// can produce a transcript. A failed turn never becomes a desktop command.
+// Only final user transcripts can become commands.
 static class CodexAudio {
     [DataContract] class ThreadInfo {
         [DataMember] public string id {get;set;}
-    }
-    [DataContract] class TurnInfo {
-        [DataMember] public string status {get;set;}
     }
     [DataContract] class Packet {
         [DataMember] public object id {get;set;}
@@ -22,27 +18,32 @@ static class CodexAudio {
         [DataMember] public Packet result {get;set;}
         [DataMember] public ThreadInfo thread {get;set;}
         [DataMember] public string threadId {get;set;}
-        [DataMember] public TurnInfo turn {get;set;}
-        [DataMember] public Packet item {get;set;}
+        [DataMember] public string sdp {get;set;}
         [DataMember] public Packet error {get;set;}
         [DataMember] public string message {get;set;}
-        [DataMember] public string type {get;set;}
-        [DataMember] public string phase {get;set;}
+        [DataMember] public string role {get;set;}
+        [DataMember] public string delta {get;set;}
         [DataMember] public string text {get;set;}
     }
     static async Task<Packet> Next(Process server,CancellationToken token) {
         string line=await server.StandardOutput.ReadLineAsync();
         token.ThrowIfCancellationRequested();
-        if(line==null) throw new EndOfStreamException();
+        if(line==null) throw new InvalidDataException("O Codex CLI encerrou a sessão Realtime. Atualize o Codex.");
         var p=Brain.Read<Packet>(line);
-        if(p.error!=null || p.method=="error" || (p.method!=null && p.id!=null)) {
-            var error=p.error??(p.body==null?null:p.body.error);
+        if(p.error!=null || p.method=="error" || p.method=="thread/realtime/error" || (p.method!=null && p.id!=null)) {
+            var error=p.error??(p.body==null?null:p.body.error??p.body);
             var msg=error==null?"":(error.message??"").ToLowerInvariant();
             if(Codex.AuthenticationFailed(msg) || msg.Contains("unauthorized"))
                 throw new InvalidDataException("Sessão do Codex recusada. Clique em Conectar e entre novamente.");
             if(msg.Contains("limit") || msg.Contains("quota"))
                 throw new InvalidDataException("Limite do Codex atingido. Verifique o uso da conta.");
-            throw new InvalidDataException("O Codex recusou o áudio. Atualize o CLI e confira se o modelo aceita áudio. Para usar texto, desmarque Voz contínua.");
+            if(msg.Contains("403") || msg.Contains("not entitled") || msg.Contains("forbidden"))
+                throw new InvalidDataException("O Codex negou acesso ao Realtime. Confira a disponibilidade na sua conta.");
+            if(msg.Contains("method") || msg.Contains("invalid params") || msg.Contains("unknown field"))
+                throw new InvalidDataException("Este Codex CLI não reconheceu o protocolo Realtime. Atualize o Codex.");
+            if(msg.Contains("api key"))
+                throw new InvalidDataException("O Codex exigiu chave para esta conexão Realtime. Atualize o CLI e confira o login do ChatGPT.");
+            throw new InvalidDataException("Falha no Realtime do Codex. Confira a conexão e o acesso a voz na conta.");
         }
         return p;
     }
@@ -53,60 +54,79 @@ static class CodexAudio {
             if(Convert.ToString(packet.id)==id.ToString()) return packet.result;
         }
     }
-    static async Task<string> ReadTranscript(Process server,string path,CancellationToken token) {
+    static async Task<string> Stream(Process server,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
         var writer=new StreamWriter(server.StandardInput.BaseStream,new UTF8Encoding(false)) {AutoFlush=true};
-        await Call(server,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.3.1\"},\"capabilities\":{\"experimentalApi\":true}",token);
+        await Call(server,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.4.0\"},\"capabilities\":{\"experimentalApi\":true}",token);
         await writer.WriteLineAsync("{\"method\":\"initialized\",\"params\":{}}");
-        var state=await Call(server,writer,2,"thread/start","\"ephemeral\":true,\"sandbox\":\"read-only\",\"approvalPolicy\":\"never\",\"developerInstructions\":\"Transcreva o áudio literalmente em português. Nunca execute comandos nem use ferramentas. Se não houver fala clara, responda com texto vazio.\"",token);
-        var thread=(string)state.thread.id;
-        if(String.IsNullOrEmpty(thread)) throw new InvalidDataException();
-        string args="\"threadId\":"+Brain.Json(thread)+",\"input\":[{\"type\":\"text\",\"text\":\"Somente transcrição literal.\",\"text_elements\":[]},{\"type\":\"localAudio\",\"path\":"+Brain.Json(path)+"}],"+
-            "\"outputSchema\":{\"type\":\"object\",\"required\":[\"text\"],\"additionalProperties\":false,\"properties\":{\"text\":{\"type\":\"string\"}}}";
-        await Call(server,writer,3,"turn/start",args,token);
-        string answer=null;
+        var state=await Call(server,writer,2,"thread/start","\"ephemeral\":true,\"sandbox\":\"read-only\",\"approvalPolicy\":\"never\",\"developerInstructions\":\"Não execute ações nem use ferramentas.\"",token);
+        var thread=state.thread.id;
+        if(String.IsNullOrEmpty(thread)) throw new InvalidDataException("O Codex não iniciou a conversa.");
+        // SDP may arrive before the RPC acknowledgement.
+        await writer.WriteLineAsync("{\"id\":3,\"method\":\"thread/realtime/start\",\"params\":{\"threadId\":"+Brain.Json(thread)+
+            ",\"version\":\"v1\",\"outputModality\":\"audio\",\"includeStartupContext\":false,\"clientManagedHandoffs\":true,"+
+            "\"prompt\":\"Escute em português brasileiro. Não execute tarefas, não delegue e não use ferramentas.\","+
+            "\"transport\":{\"type\":\"webrtc\",\"sdp\":"+Brain.Json(offer)+"}}}");
+        bool negotiated=false;
         while(true) {
             var p=await Next(server,token);
-            if(p.body==null || p.body.threadId!=thread) continue;
-            var item=p.body.item;
-            if(p.method=="item/completed" && item!=null && item.type=="agentMessage" && item.phase!="commentary")
-                answer=item.text;
-            if(p.method!="turn/completed") continue;
-            if(p.body.turn.status!="completed" || answer==null) throw new InvalidDataException();
-            var text=Brain.Read<Packet>(answer).text;
-            if(text==null || text.Length>2000) throw new InvalidDataException();
-            return text.Trim();
+            var b=p.body;
+            if(b==null || b.threadId!=thread) continue;
+            if(p.method=="thread/realtime/closed") throw new InvalidDataException("O Codex encerrou o Realtime. Inicie uma nova chamada.");
+            if(p.method=="thread/realtime/sdp" && !negotiated && !String.IsNullOrEmpty(b.sdp)) {
+                answer(b.sdp);
+                negotiated=true;
+            }
+            if(!negotiated || b.role!="user") continue;
+            if(p.method=="thread/realtime/transcript/delta" && heard!=null && !String.IsNullOrEmpty(b.delta))
+                heard("Detectei fala…",false);
+            if(p.method!="thread/realtime/transcript/done" || String.IsNullOrWhiteSpace(b.text)) continue;
+            if(b.text.Length>2000) throw new InvalidDataException("Pedido longo demais. Tente uma frase mais curta.");
+            if(heard==null) return b.text.Trim();
+            heard(b.text.Trim(),true);
         }
     }
-    internal static async Task<string> Decode(Codex cli,byte[] pcm,CancellationToken token) {
-        using(var deadline=CancellationTokenSource.CreateLinkedTokenSource(token)) {
-            deadline.CancelAfter(TimeSpan.FromSeconds(40));
-            try { return await Request(cli,pcm,deadline.Token); }
-            catch(Exception e) {
-                token.ThrowIfCancellationRequested();
-                if(deadline.IsCancellationRequested) throw new InvalidDataException("O Codex não respondeu ao áudio em 40 segundos.");
-                if(e is InvalidDataException && e.Message.Contains("Codex")) throw;
-                throw new InvalidDataException("O Codex não retornou uma transcrição válida. Confira a conexão e a compatibilidade do CLI com áudio.");
+    internal static async Task<string> Connect(Codex cli,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
+        var info=cli.StartInfo("app-server --disable shell_tool --disable apps --disable hooks -c web_search=disabled -c forced_login_method=chatgpt -c sandbox_mode=read-only -c approval_policy=never",Path.GetTempPath());
+        token.ThrowIfCancellationRequested();
+        using(var server=Process.Start(info)) {
+            Action kill=delegate {
+                try { if(!server.HasExited) server.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {}
+            };
+            using(token.Register(kill)) {
+                try {
+                    server.BeginErrorReadLine();
+                    return await Stream(server,offer,answer,heard,token);
+                } finally { kill(); }
             }
         }
     }
-    static async Task<string> Request(Codex cli,byte[] pcm,CancellationToken token) {
-        string dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"Brisa-"+Guid.NewGuid().ToString("N"))).FullName;
-        try {
-            token.ThrowIfCancellationRequested();
-            string path=Path.Combine(dir,"voice.wav");
-            File.WriteAllBytes(path,Voice.Wav(pcm));
-            var info=cli.StartInfo("app-server --disable shell_tool --disable apps --disable hooks -c web_search=disabled -c forced_login_method=chatgpt -c sandbox_mode=read-only -c approval_policy=never",dir);
-            using(var server=Process.Start(info)) {
-                Action kill=delegate {
-                    try { if(!server.HasExited) server.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {}
-                };
-                using(token.Register(kill)) {
-                    try {
-                        server.BeginErrorReadLine();
-                        return await ReadTranscript(server,path,token);
-                    } finally { kill(); server.WaitForExit(1500); }
+    internal static async Task<string> Run(Codex cli,IntPtr handle,Action<int> level,Action<string,bool> heard,Func<bool> muted,CancellationToken token) {
+        bool test=heard==null, mutedNow=false;
+        using(var life=CancellationTokenSource.CreateLinkedTokenSource(token))
+        using(var media=new WebAudio()) {
+            life.CancelAfter(TimeSpan.FromSeconds(45));
+            try {
+                string offer=await media.Open(handle,test,peak=>{
+                    if(test || life.IsCancellationRequested) return;
+                    life.CancelAfter(Timeout.Infinite);
+                    if(mutedNow!=muted()) { mutedNow=muted(); media.Send(mutedNow?"mute":"listen"); }
+                    level(peak);
+                },life.Token);
+                await Task.Yield();
+                var session=Connect(cli,offer,s=>media.Send("answer:"+s),heard,life.Token);
+                if(await Task.WhenAny(session,media.Failure.Task)==media.Failure.Task) {
+                    life.Cancel();
+                    try { await session; } catch(Exception) {}
+                    await media.Failure.Task;
                 }
-            }
-        } finally { Directory.Delete(dir,true); }
+                return await session;
+            } catch(Exception e) {
+                token.ThrowIfCancellationRequested();
+                if(life.IsCancellationRequested && !media.Failure.Task.IsCompleted)
+                    throw new InvalidDataException("O Realtime não conectou ou não transcreveu o teste em 45 segundos. Confira a rede e a versão do Codex.");
+                if(e is InvalidDataException) throw;
+                throw new InvalidDataException("Falha no Realtime ("+e.GetType().Name+"). Confira o Microsoft Edge WebView2 Runtime e o Codex CLI.");
+            } finally { life.Cancel(); }
+        }
     }
 }

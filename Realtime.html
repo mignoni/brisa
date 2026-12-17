@@ -1,0 +1,62 @@
+<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">
+<script>
+const host = chrome.webview;
+const send = value => host.postMessage(value);
+const pc = new RTCPeerConnection();
+const channel = pc.createDataChannel('oai-events');
+let stream, context, source, timer, disconnect;
+async function start(sample) {
+  context = new AudioContext();
+  await context.resume();
+  if (sample) {
+    const bytes = Uint8Array.from(atob(sample), c => c.charCodeAt(0));
+    const pcm = new Int16Array(bytes.buffer);
+    const dest = context.createMediaStreamDestination();
+    source = context.createBufferSource();
+    source.buffer = context.createBuffer(1, pcm.length, 16000);
+    source.buffer.copyToChannel(Float32Array.from(pcm, n => n / 32768), 0);
+    source.connect(dest);
+    stream = dest.stream;
+  } else {
+    stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  }
+  const track = stream.getAudioTracks()[0];
+  track.onended = () => send('mic');
+  pc.addTrack(track, stream);
+  const meter = context.createAnalyser();
+  context.createMediaStreamSource(stream).connect(meter);
+  const data = new Float32Array(meter.fftSize);
+  let ready = false;
+  pc.onconnectionstatechange = () => {
+    clearTimeout(disconnect);
+    if(pc.connectionState === 'failed') send('failed');
+    if(pc.connectionState === 'disconnected') disconnect = setTimeout(()=>send('failed'),5000);
+    if(pc.connectionState !== 'connected' || ready) return;
+    ready = true;
+    send('ready');
+    if(source) source.start(context.currentTime + 0.6);
+    timer = setInterval(()=>{
+      meter.getFloatTimeDomainData(data);
+      const peak = data.reduce((v,x)=>Math.max(v,Math.abs(x)),0);
+      send('level:'+Math.min(100,Math.round(peak*328)));
+    },100);
+  };
+  await pc.setLocalDescription(await pc.createOffer());
+  send('offer:'+pc.localDescription.sdp);
+}
+host.addEventListener('message', async ({data}) => {
+  try {
+    if(data.startsWith('start:')) await start(data.slice(6));
+    else if(data.startsWith('answer:')) await pc.setRemoteDescription({type:'answer',sdp:data.slice(7)});
+    else if(data==='mute'||data==='listen') stream.getAudioTracks()[0].enabled=data==='listen';
+  } catch(e) { send(['NotAllowedError','NotFoundError','NotReadableError'].includes(e.name)?'mic':'failed'); }
+});
+addEventListener('pagehide',()=>{
+  clearInterval(timer);
+  stream?.getTracks().forEach(track=>track.stop());
+  pc.close();
+  context?.close();
+});
+send('loaded');
+</script>

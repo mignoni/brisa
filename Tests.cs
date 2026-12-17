@@ -50,7 +50,6 @@ class Tests {
         if(error!=null) throw error;
     }
     static void TestProtocol() {
-        Assert(Voice.Peak(new byte[]{0,128})==100);
         Assert(Voice.StopWord("Cancelar"));
         Assert(!Voice.StopWord("abra a calculadora"));
         string json="{\"safe\":true,\"step\":{\"action\":\"open\",\"value\":\"calc\",\"message\":\"Abrir\",\"x\":0,\"y\":0}}";
@@ -120,15 +119,47 @@ class Tests {
         Assert(input.ReadLine().Contains("initialized"));
         Assert(input.ReadLine().Contains("thread"));
         Console.WriteLine("{\"id\":2,\"result\":{\"thread\":{\"id\":\"fixture\",\"status\":{\"type\":\"idle\"}}}}");
-        Assert(input.ReadLine().Contains("localAudio"));
-        byte[] wave=File.ReadAllBytes("voice.wav");
-        Assert(System.Text.Encoding.ASCII.GetString(wave,0,4)=="RIFF" && wave.Length>44);
-        Console.WriteLine("{\"id\":3,\"result\":{\"turn\":{\"id\":\"t\"}}}");
-        string words=Environment.GetEnvironmentVariable("BRISA_FIXTURE");
-        if(words=="fail") { Console.WriteLine("{\"method\":\"error\",\"params\":{\"error\":{\"message\":\"unsupported audio\"}}}"); return; }
-        string text=Brain.Json("{\"text\":"+Brain.Json(words)+"}");
-        Console.WriteLine("{\"method\":\"item/completed\",\"params\":{\"threadId\":\"fixture\",\"item\":{\"type\":\"agentMessage\",\"text\":"+text+"}}}");
-        Console.WriteLine("{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"fixture\",\"turn\":{\"status\":\"completed\"}}}");
+        var start=input.ReadLine();
+        Assert(start.Contains("thread/realtime/start") && start.Contains("webrtc") && start.Contains("offer"));
+        Console.WriteLine("{\"method\":\"thread/realtime/sdp\",\"params\":{\"threadId\":\"fixture\",\"sdp\":\"answer\"}}");
+        Console.WriteLine("{\"id\":3,\"result\":{}}");
+        if(Environment.GetEnvironmentVariable("BRISA_FIXTURE")=="fail") {
+            Console.WriteLine("{\"method\":\"thread/realtime/error\",\"params\":{\"threadId\":\"fixture\",\"message\":\"403 forbidden\"}}");
+            return;
+        }
+        foreach(var role in new[]{"assistant","user"}) {
+            Console.WriteLine("{\"method\":\"thread/realtime/transcript/delta\",\"params\":{\"threadId\":\"fixture\",\"role\":\""+role+"\",\"delta\":\"abra\"}}");
+            Console.WriteLine("{\"method\":\"thread/realtime/transcript/done\",\"params\":{\"threadId\":\"fixture\",\"role\":\""+role+"\",\"text\":\""+role+"\"}}");
+        }
+        Console.WriteLine("{\"method\":\"thread/realtime/transcript/done\",\"params\":{\"threadId\":\"fixture\",\"role\":\"user\",\"text\":\"cancelar\"}}");
+        input.ReadLine();
+    }
+    static void TestWebRTC() {
+        Embedded.Install();
+        Exception failure=null;
+        using(var form=new System.Windows.Forms.Form()) {
+            form.Shown+=async delegate {
+                try { await Loopback(form.Handle); }
+                catch(Exception e) { failure=e; }
+                finally { form.Close(); }
+            };
+            System.Windows.Forms.Application.Run(form);
+        }
+        if(failure!=null) throw failure;
+    }
+    static async Task Loopback(IntPtr handle) {
+        using(var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30)))
+        using(var media=new WebAudio()) {
+            var received=new TaskCompletionSource<bool>();
+            using(timeout.Token.Register(()=>received.TrySetCanceled())) {
+                var offer=await media.Open(handle,true,p=>{},timeout.Token);
+                Assert(offer.Contains("m=audio"));
+                await Task.Yield();
+                await media.Loopback(received);
+                await received.Task;
+                Assert(media.Connected);
+            }
+        }
     }
     [STAThread]
     static void Main(string[] args) {
@@ -140,25 +171,19 @@ class Tests {
         if(args.Length==1 && args[0]=="--voice") {
             Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);
             var cli=new Codex();
-            var segment=new Voice.Segment();
-
-            int heard=0;
-            for(int trial=0;trial<2;trial++) {
-                var bytes=File.ReadAllBytes(trial==0?"testdata/abrir.pcm":"testdata/cancelar.pcm");
-                for(int pos=0;pos<bytes.Length+64000;pos+=3200) {
-                    var chunk=new byte[3200];
-                    if(pos<bytes.Length) Array.Copy(bytes,pos,chunk,0,Math.Min(chunk.Length,bytes.Length-pos));
-                    var pcm=segment.Feed(chunk);
-                    if(pcm==null) continue;
-                    Environment.SetEnvironmentVariable("BRISA_FIXTURE",trial==0?"Abra a calculadora":"Cancelar");
-                    string words=CodexAudio.Decode(cli,pcm,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
-                    Console.WriteLine("Mock transcript: "+words);
-                    if(trial==0?words.ToLowerInvariant().Contains("calculadora"):Voice.StopWord(words)) heard++;
-                }
+            using(var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(10))) {
+                string events="";
+                try {
+                    CodexAudio.Connect(cli,"offer",s=>events+=s,(s,final)=>{
+                        events+=final?s:"~";
+                        if(Voice.StopWord(s)) timeout.Cancel();
+                    },timeout.Token).GetAwaiter().GetResult();
+                } catch(OperationCanceledException) {}
+                Assert(events=="answer~usercancelar");
             }
-            Assert(heard==2);
             Environment.SetEnvironmentVariable("BRISA_FIXTURE","fail");
-            Reject(()=>CodexAudio.Decode(cli,new byte[3200],System.Threading.CancellationToken.None).GetAwaiter().GetResult());
+            Reject(()=>CodexAudio.Connect(cli,"offer",s=>{},null,System.Threading.CancellationToken.None).GetAwaiter().GetResult());
+            TestWebRTC();
             return;
         }
         TestProtocol();

@@ -72,6 +72,7 @@ class Brisa : Form {
     Color ink=Color.FromArgb(26,35,70);
     Color blue=Color.FromArgb(59,66,188);
     [STAThread] static void Main() {
+        Embedded.Install();
         Desktop.SetProcessDPIAware();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -116,7 +117,7 @@ class Brisa : Form {
         Put(new Label(),26,251,260,25,"Use o login do navegador.");
         Put(continuous,27,278,220,29,"Voz contínua ao iniciar").Checked=true;
         Put(level,265,285,270,12,"");
-        Put(new Label(),27,310,518,28,"Com voz ativa, o Codex recebe o áudio das frases, texto e tela.");
+        Put(new Label(),27,310,518,28,"Realtime envia áudio contínuo ao Codex. Tarefas enviam texto e tela.");
         stop=ActionButton("Parar voz • F9",27,149,delegate { StopAll(); });
         stop.Enabled=false;
         ActionButton("Testar guia",187,135,delegate { if(listening==null) Run(true); });
@@ -183,22 +184,22 @@ class Brisa : Form {
         continuous.Enabled=false; stop.Enabled=true;
         string failure=null;
         try {
-            var context=SynchronizationContext.Current;
             status.Text="Conferindo login do Codex…";
             var cli=await Task.Run(()=>new Codex());
             await cli.Verify(token);
             token.ThrowIfCancellationRequested();
-            status.Text="Abrindo microfone…";
-            await Task.Run(()=>Voice.Listen(cli,(peak,text,final)=>context.Post(_=>{
+            status.Text="Conectando ao Realtime…";
+            await CodexAudio.Run(cli,handle,peak=>{
                 if(life!=listening || token.IsCancellationRequested || IsDisposed) return;
-                if(!ready) {
-                    ready=true;
-                    result.Text="Ouvindo. Fale um pedido. Diga “cancelar” para parar a tarefa ou pressione F9 para desligar.";
-                    if(!String.IsNullOrWhiteSpace(prompt.Text)) Run(false);
-                }
                 level.Value=peak;
-                Heard(text,final);
-            },null),()=>playing,token),token);
+                if(ready) return;
+                ready=true;
+                status.Text="Ouvindo • F9 desliga";
+                result.Text="Ouvindo pelo Realtime. Diga “cancelar” para parar a tarefa ou pressione F9 para desligar.";
+                if(!String.IsNullOrWhiteSpace(prompt.Text)) Run(false);
+            },(text,final)=>{
+                if(ready && !token.IsCancellationRequested) Heard(text,final);
+            },()=>playing,token);
         } catch(Exception ex) {
             if(!token.IsCancellationRequested) failure=ex is InvalidDataException?ex.Message:
                 "Falha ao preparar voz ("+ex.GetType().Name+"). Confira a rede e o microfone. Desmarque Voz contínua para usar texto.";
@@ -218,7 +219,7 @@ class Brisa : Form {
         if(playing || IsDisposed) return;
         if(text=="") {
             if(final) result.Text="Não entendi. Tente novamente.";
-            if(final || status.Text=="Abrindo microfone…") status.Text="Ouvindo • F9 desliga";
+            if(final) status.Text="Ouvindo • F9 desliga";
             return;
         }
         status.Text="Ouvindo: "+text;
@@ -240,7 +241,7 @@ class Brisa : Form {
         queued=text;
         prompt.Text=text;
         result.Text="Reconhecido: "+text+" • F9 cancela";
-        await Task.Delay(650);
+        await Task.Yield();
         while(current==turn && busy && !IsDisposed) await Task.Delay(30);
         if(current!=turn || IsDisposed || queued==null) return;
         queued=null;
@@ -270,13 +271,9 @@ class Brisa : Form {
             if(audio) {
                 result.Text="Enviando uma frase de exemplo ao Codex, sem abrir o microfone…";
                 await cli.Verify(session.Token);
-                using(var resource=typeof(Brisa).Assembly.GetManifestResourceStream("abrir.pcm"))
-                using(var buffer=new MemoryStream()) {
-                    resource.CopyTo(buffer);
-                    string words=await CodexAudio.Decode(cli,buffer.ToArray(),session.Token);
-                    result.Text=words.ToLowerInvariant().Contains("calculador")?"Áudio reconhecido pelo Codex: "+words:
-                        "O Codex não reconheceu a frase de teste. Resposta: "+words;
-                }
+                string words=await CodexAudio.Run(cli,Handle,null,null,null,session.Token);
+                result.Text=words.ToLowerInvariant().Contains("calculador")?"Realtime reconheceu o exemplo: "+words:
+                    "O Realtime não reconheceu a frase de teste. Resposta: "+words;
             } else if(login) {
                 result.Text="Conclua o login no navegador. Se ele não abrir, use codex login no PowerShell e depois clique em Verificar.";
                 await cli.Login(session.Token);
