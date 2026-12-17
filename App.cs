@@ -78,7 +78,13 @@ class Brisa : Form {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
-        Application.Run(new Brisa());
+        using(var app=new Brisa()) {
+            app.FormClosed+=delegate { Application.ExitThread(); };
+            // Create the hotkey/WebView2 host without showing the full editor.
+            var handle=app.Handle;
+            app.CollapseToBar();
+            Application.Run();
+        }
     }
     T Put<T>(T control,int x,int y,int width,int height,string text) where T:Control {
         control.SetBounds(x,y,width,height);
@@ -104,6 +110,7 @@ class Brisa : Form {
         message=message.Trim();
         if(transcript && message==lastReply) return;
         lastReply=message;
+        Notice(message);
         if(replies.TextLength>48000) {
             int cut=replies.Text.IndexOf("\r\n\r\n",12000,StringComparison.Ordinal);
             if(cut>=0) replies.Text=replies.Text.Substring(cut+4);
@@ -159,9 +166,14 @@ class Brisa : Form {
         Scale(new SizeF(scale,scale));
         Font=new Font("Segoe UI",15*scale,GraphicsUnit.Pixel);
         Controls[0].Font=new Font("Segoe UI",30*scale,FontStyle.Bold,GraphicsUnit.Pixel);
-        FormClosing+=delegate { StopAll(); };
+        bar=new FloatingBar(ToggleVoice,ExpandEditor,Close);
+        Disposed+=delegate { bar.Dispose(); };
+        FormClosing+=delegate { compact=false; StopAll(); };
     }
     protected override void WndProc(ref Message m) {
+        if(m.Msg==0x112 && (m.WParam.ToInt32()&0xfff0)==0xf020 && (!busy || listening!=null)) {
+            CollapseToBar(); return;
+        }
         if(m.Msg==0x312) {
             if(m.WParam.ToInt32()==2) StopAll();
             if(m.WParam.ToInt32()==1 && pending!=null) pending.TrySetResult(true);
@@ -184,6 +196,38 @@ class Brisa : Form {
     readonly Label status=new Label();
     readonly ProgressBar level=new ProgressBar();
     Button stop;
+    internal readonly FloatingBar bar;
+    bool compact;
+    string ModeName { get { return mode.SelectedIndex==2?"Automático":mode.SelectedIndex==1?"Confirmar":"Orientar"; } }
+    internal void CollapseToBar() {
+        if(IsDisposed || (busy && listening==null)) return;
+        compact=true;
+        Hide();
+        bar.UpdateState(listening!=null,ready,ModeName);
+        bar.Display(lastReply);
+        bar.Show();
+    }
+    void ExpandEditor() {
+        compact=false;
+        bar.Hide();
+        // Never allow a pending action to land on the editor.
+        if(session!=null) session.Cancel();
+        queued=null; turn++;
+        WindowState=FormWindowState.Normal;
+        Show(); Activate(); prompt.Focus();
+    }
+    void ToggleVoice() {
+        if(listening!=null) { StopAll(); return; }
+        if(busy) return;
+        continuous.Checked=true;
+        Listen(false);
+    }
+    void Notice(string text) {
+        if(compact && !IsDisposed) bar.Display(text);
+    }
+    void RestoreBar() {
+        if(compact && !IsDisposed && !bar.Visible) bar.Show();
+    }
     void StopAll() {
         turn++; queued=null;
         if(listening!=null) listening.Cancel();
@@ -193,17 +237,24 @@ class Brisa : Form {
         if(busy || queued!=null) return;
         if(!continuous.Checked || ready) {
             if(!String.IsNullOrWhiteSpace(prompt.Text)) Run();
-            else if(!ready) result.Text="Digite um pedido ou marque Voz contínua.";
+            else if(ready) CollapseToBar();
+            else result.Text="Digite um pedido ou marque Voz contínua.";
             return;
         }
-        if(listening==null) Listen();
+        if(listening==null) Listen(true);
     }
-    async void Listen() {
+    async void Listen(bool submitText) {
         var handle=Handle;
-        if(!Desktop.RegisterHotKey(handle,2,0x4000,120)) { result.Text="F9 indisponível. Libere o atalho e tente novamente."; return; }
+        if(!Desktop.RegisterHotKey(handle,2,0x4000,120)) {
+            result.Text="F9 indisponível. Libere o atalho e tente novamente.";
+            Notice(result.Text); return;
+        }
         var life=listening=new CancellationTokenSource();
         var token=life.Token;
         continuous.Enabled=false; stop.Enabled=true;
+        if(!compact) CollapseToBar();
+        bar.UpdateState(true,false,ModeName);
+        Notice("Conectando ao Codex…");
         string failure=null;
         try {
             status.Text="Conferindo login do Codex…";
@@ -214,11 +265,14 @@ class Brisa : Form {
             await CodexAudio.Run(cli,handle,peak=>{
                 if(life!=listening || token.IsCancellationRequested || IsDisposed) return;
                 level.Value=peak;
+                bar.Meter(peak);
                 if(ready) return;
                 ready=true;
+                bar.UpdateState(true,true,ModeName);
+                Notice("");
                 status.Text="Ouvindo • F9 desliga";
                 result.Text="Ouvindo pelo Realtime. Diga “cancelar” para parar a tarefa ou pressione F9 para desligar.";
-                if(!String.IsNullOrWhiteSpace(prompt.Text)) Run();
+                if(submitText && compact && !String.IsNullOrWhiteSpace(prompt.Text)) Run();
             },(text,final)=>{
                 if(ready && !token.IsCancellationRequested) Heard(text,final);
             },()=>speak.Checked,output=>say=output,token,text=>{
@@ -234,6 +288,9 @@ class Brisa : Form {
             if(!IsDisposed) {
                 level.Value=0; continuous.Enabled=true; stop.Enabled=false;
                 status.Text="Microfone desligado";
+                bar.UpdateState(false,false,ModeName);
+                Notice(failure??lastReply);
+                RestoreBar();
                 result.Text=failure??"Escuta encerrada. Clique em Iniciar para ouvir novamente.";
             }
         }
@@ -246,6 +303,7 @@ class Brisa : Form {
             return;
         }
         status.Text="Ouvindo: "+text;
+        Notice(text);
         if(!final && text==queued) return;
         int current=++turn;
         queued=null;
@@ -256,6 +314,7 @@ class Brisa : Form {
             previousRequest=conversation="";
             prompt.Clear();
             result.Text="Tarefa cancelada. Ouvindo o próximo pedido.";
+            Notice(result.Text);
             return;
         }
         string command=text.ToLowerInvariant().TrimEnd('!', '.', '?');
@@ -273,7 +332,7 @@ class Brisa : Form {
     async Task Answer(string message,CancellationToken token) {
         ShowReply(message);
         result.Clear();
-        Show(); Activate();
+        if(!compact) { Show(); Activate(); }
         if(!speak.Checked) return;
         if(ready && say!=null) {
             try { await say(message); }
@@ -308,6 +367,7 @@ class Brisa : Form {
     }
     async void Run() {
         if(busy) return;
+        if(ready && !compact) CollapseToBar();
         int requestTurn=turn;
         string task=prompt.Text.Trim();
         bool readOnly=mode.SelectedIndex==0;
@@ -334,16 +394,20 @@ class Brisa : Form {
             Hide();
             using(var hint=new Hint()) {
                 Rectangle bounds=Screen.PrimaryScreen.Bounds;
-                hint.Present(bounds,"BRISA   /   Preparando",auto?"Automático ligado. F9 para interromper.":"Ative a janela desejada no monitor principal. Início em 3 segundos.","F9   Cancelar");
+                if(compact && auto) Notice("Preparando a tarefa…");
+                else hint.Present(bounds,"BRISA   /   Preparando",auto?"Automático ligado. F9 para interromper.":"Ative a janela desejada no monitor principal. Início em 3 segundos.","F9   Cancelar");
                 await Task.Delay(auto?950:3000,token);
                 for(int i=1;i<=(auto?25:12);i++) {
                     hint.Opacity=0;
+                    if(compact) bar.Hide();
                     await Task.Delay(auto?80:280,token);
                     var window=Desktop.GetForegroundWindow();
                     Desktop.Check(window,bounds,token);
                     if(auto) Automatic.Guard(window);
                     byte[] image=Desktop.Capture(bounds);
-                    hint.Present(bounds,"BRISA   /   Etapa "+i,"Analisando a tela…",ready?"Ouvindo • fale para mudar ou F9 para desligar":"F9   Parar e editar o pedido");
+                    RestoreBar();
+                    if(compact && auto) Notice("Analisando a tela…");
+                    else hint.Present(bounds,"BRISA   /   Etapa "+i,"Analisando a tela…",ready?"Ouvindo • fale para mudar ou F9 para desligar":"F9   Parar e editar o pedido");
                     var step=await cli.Ask(task,history,image,readOnly,token,auto);
                     Desktop.Check(window,bounds,token);
                     token.ThrowIfCancellationRequested();
@@ -368,11 +432,14 @@ class Brisa : Form {
                         if(repeats>=2 || (repeats>0 && (step.action=="open" || step.action=="note" || step.action=="type")))
                             throw new InvalidDataException("Ação repetida. Confira a tela antes de continuar.");
                         last=signature;
-                        hint.Present(bounds,"BRISA   /   Automático",step.message,ready?"Ouvindo • F9 desliga":"F9   Parar",step.Pointer?(Point?)Desktop.Target(bounds,step):null);
+                        if(compact) Notice(step.message);
+                        else hint.Present(bounds,"BRISA   /   Automático",step.message,ready?"Ouvindo • F9 desliga":"F9   Parar",step.Pointer?(Point?)Desktop.Target(bounds,step):null);
                         await Task.Delay(240,token);
                         hint.Opacity=0;
+                        if(compact && step.Pointer) bar.Hide();
                         await Task.Delay(45,token);
                         await Automatic.Execute(step,bounds,window,token);
+                        RestoreBar();
                         history+="\n"+Brain.Json(step);
                         await Task.Delay(250,token);
                         continue;
@@ -386,15 +453,17 @@ class Brisa : Form {
                     await Approve(token);
                     if(point) { ShowReply(step.message); result.Clear(); return; }
                     hint.Opacity=0;
+                    if(compact && step.Pointer) bar.Hide();
                     await Task.Delay(220,token);
                     await Desktop.Act(step,bounds,window,token);
+                    RestoreBar();
                     history+="\n"+Brain.Json(step);
                     await Task.Delay(720,token);
                 }
                 result.Text="Limite de ações atingido. Confira o resultado antes de continuar.";
             }
         } catch(OperationCanceledException) {
-            if(!ready) result.Text="Sessão interrompida ou tempo esgotado. Você pode editar o pedido e reiniciar.";
+            if(requestTurn==turn) result.Text="Sessão interrompida ou tempo esgotado. Você pode editar o pedido e reiniciar.";
         } catch(InvalidDataException ex) { result.Text=ex.Message; }
         catch(Exception ex) { result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
         finally {
@@ -403,7 +472,10 @@ class Brisa : Form {
             if(!IsDisposed) {
                 stop.Enabled=listening!=null;
                 if(ready && turn==requestTurn && queued==null) prompt.Clear();
-                Show(); Activate(); prompt.Focus();
+                if(compact) {
+                    if(turn==requestTurn && result.TextLength>0) Notice(result.Text);
+                    RestoreBar();
+                } else { Show(); Activate(); prompt.Focus(); }
             }
         }
     }

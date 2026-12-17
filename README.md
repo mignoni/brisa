@@ -9,6 +9,15 @@ O Brisa é um assistente experimental para Windows x64. Você escreve ou dita um
 
 O programa é independente e não é um produto oficial da OpenAI.
 
+## Barra flutuante
+
+O Brisa abre em uma barra acima da área de trabalho, com o microfone desligado. Arraste o nome ou o texto para mover a barra.
+
+- Clique em **Iniciar** na barra para ativar a voz. Aguarde **Ouvindo** e fale. O modo inicial é **Automático**, sem confirmação por F8. Durante a escuta, o Codex recebe áudio contínuo. Cada etapa de uma tarefa envia a tela principal.
+- A barra mostra o andamento e a resposta mais recente, mesmo com o som desligado. Ela se oculta brevemente para capturar a tela e executar ações de mouse.
+- Clique em **Abrir** para ler respostas longas, consultar o histórico, digitar um pedido, conectar a conta ou mudar o modo. Abrir durante uma ação interrompe a tarefa. A escuta continua. Minimize a janela para voltar à barra.
+- **Parar** ou **F9** encerra a escuta e interrompe a tarefa. **×** fecha o programa.
+
 ## Modos e comandos de voz
 
 - **Só orientar** responde ou aponta um local.
@@ -19,7 +28,7 @@ O programa é independente e não é um produto oficial da OpenAI.
 
 **Recurso experimental.** O Brisa usa o Codex CLI autenticado com o ChatGPT para negociar uma chamada de áudio Realtime via WebRTC (`thread/realtime/start`). É preciso que o CLI e a conta tenham acesso ao Realtime do Codex. O login por si só não garante acesso. Não há download de modelo local ou transcrição alternativa. Se o áudio falhar, use texto. O app não acessa tokens da sessão nem pede uma chave de API.
 
-1. Marque **Voz contínua** e clique em **Iniciar** com o campo vazio. Se já houver um pedido no campo, ele também será iniciado. Para usar apenas texto, desmarque a opção.
+1. Na janela completa, marque **Voz contínua** e clique em **Iniciar** com o campo vazio. Se já houver um pedido no campo, ele também será iniciado. Para usar apenas texto, desmarque a opção.
 2. Leia as respostas na área **Respostas**, mesmo com **Falar respostas** desmarcado. O texto continua disponível após F9. Use **Nova conversa** para limpar o histórico da janela.
 3. Quando aparecer **Ouvindo**, fale um pedido curto, faça uma pausa e confira o que foi entendido. A barra mostra o volume do microfone padrão. Se ela não se mover, verifique a entrada padrão e a permissão para aplicativos da área de trabalho em Configurações do Windows > Privacidade > Microfone.
 4. Para mudar uma tarefa enquanto ela está sendo executada, comece a falar. A primeira transcrição parcial recebida cancela a tarefa. Se o serviço só enviar a frase completa, o cancelamento acontece quando ela chegar. Apenas a transcrição final do usuário inicia outra tarefa. Ações já aplicadas não são desfeitas. No modo automático, não há confirmação antes de executar. Evite conversas paralelas, vídeos e ambientes ruidosos.
@@ -44,12 +53,12 @@ O modo automático envia ao Codex a imagem do monitor principal, o pedido e os p
 1. Em [Releases](https://github.com/mignoni/brisa/releases), abra a versão desejada. As versões 0.x são experimentais e aparecem como *Pre-release*.
 2. Na seção **Assets**, baixe o arquivo `Brisa-X.Y.Z-win-x64.zip`. Ele inclui o executável, a configuração do .NET, os guias e a licença. Os links automáticos *Source code* contêm os fontes para compilação.
 3. Extraia o ZIP em uma pasta sua. Abra `Brisa.exe` como usuário comum. Também há um EXE avulso com a versão no nome.
-4. Escolha o modo antes de clicar em **Iniciar**. O modo automático executa ações sem pedir confirmação.
+4. Use **Abrir** para escolher o modo antes de clicar em **Iniciar**. O modo automático executa ações sem pedir confirmação.
 
 Os binários não têm assinatura digital. Confira a origem do download e compare o SHA-256 com o valor correspondente em `SHA256SUMS.txt` da mesma release. Exemplo no PowerShell, dentro da pasta de downloads:
 
 ```powershell
-Get-FileHash .\Brisa-0.4.2-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Brisa-0.5.0-win-x64.zip -Algorithm SHA256
 ```
 
 O hash verifica a integridade do arquivo. Ele não identifica o autor do software. Não desative as proteções do Windows para executar o Brisa.
@@ -117,7 +126,7 @@ cd brisa
 .\Brisa.exe
 ```
 
-A primeira compilação baixa o SDK Microsoft.Web.WebView2 1.0.2903.40 do NuGet e confere o SHA-256 antes da extração. O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.4.2`. Os arquivos ficam em `dist\0.4.2\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
+A primeira compilação baixa o SDK Microsoft.Web.WebView2 1.0.2903.40 do NuGet e confere o SHA-256 antes da extração. O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.5.0`. Os arquivos ficam em `dist\0.5.0\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
 
 | Arquivo | Responsabilidade |
 | --- | --- |
@@ -125,6 +134,7 @@ A primeira compilação baixa o SDK Microsoft.Web.WebView2 1.0.2903.40 do NuGet 
 | [Brain.cs](Brain.cs) | Login, integração com Codex, esquema e validação das ações. |
 | [Voice.cs](Voice.cs) | Comandos de parada e leitura local no modo texto. |
 | [CodexAudio.cs](CodexAudio.cs) | Sinalização e eventos do Codex Realtime. |
+| [FloatingBar.cs](FloatingBar.cs) | Barra flutuante, volume e resposta mais recente. |
 | [WebAudio.cs](WebAudio.cs) e [Realtime.html](Realtime.html) | Microfone, áudio de saída e WebRTC via WebView2. |
 | [Auto.cs](Auto.cs) | Validação e execução de ações automáticas. |
 | [Desktop.cs](Desktop.cs) | Captura, coordenadas, verificação de foco e entrada do Windows. |
@@ -141,8 +151,8 @@ Após revisar o commit, confirmar a compilação e testar o aplicativo, um mante
 ```powershell
 git switch main
 git pull --ff-only
-git tag -a v0.4.2 -m "Brisa 0.4.2"
-git push origin v0.4.2
+git tag -a v0.5.0 -m "Brisa 0.5.0"
+git push origin v0.5.0
 ```
 
 O push de uma tag `vX.Y.Z` dispara a compilação no Windows. Se os testes e a verificação da versão passarem, um segundo job confere os hashes e compara o EXE com a cópia dentro do ZIP. Um terceiro job publica os arquivos verificados no GitHub Releases. Apenas o job de publicação recebe permissão de escrita. Tags `v0.*` geram pré-lançamentos. A partir de `v1.0.0`, as releases são estáveis. Para corrigir uma versão publicada, crie outra tag em vez de substituir os arquivos.

@@ -60,6 +60,29 @@ class Tests {
         Console.WriteLine(Automatic.Schema());
     }
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,int msg,int w,int l);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern IntPtr FindWindow(string cls,string title);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    static void TestStartup() {
+        using(var app=System.Diagnostics.Process.Start(Path.GetFullPath("Brisa.exe"))) {
+            try {
+                for(int n=0;n<100 && !app.HasExited;n++) {
+                    var bar=FindWindow(null,"Brisa");
+                    uint pid;
+                    GetWindowThreadProcessId(bar,out pid);
+                    if(pid==app.Id && IsWindowVisible(bar)) {
+                        Assert(FindWindow(null,"Brisa   •   Assistente para Windows")==IntPtr.Zero || !IsWindowVisible(FindWindow(null,"Brisa   •   Assistente para Windows")));
+                        PostMessage(bar,0x10,0,0);
+                        Assert(app.WaitForExit(5000) && app.ExitCode==0);
+                        return;
+                    }
+                    System.Threading.Thread.Sleep(100);
+                }
+                Assert(false);
+            } finally { if(!app.HasExited) app.Kill(); }
+        }
+    }
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     static void TestAuto() {
         Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);
         var target=new System.Windows.Forms.Form();
@@ -107,7 +130,20 @@ class Tests {
                     Assert(replies.Text==previous);
                     app.ShowReply("Fala do assistente",true);
                     Assert(replies.Text.StartsWith(previous) && replies.Text.EndsWith("Fala do assistente"));
-                    Console.WriteLine("Automatic mode, cancel and silent replies verified");
+                    app.CollapseToBar();
+                    target.Activate(); field.Focus();
+                    Assert(!app.Visible && app.bar.Visible && app.bar.TopMost && !app.bar.ShowInTaskbar);
+                    Assert(app.bar.Message=="Fala do assistente");
+                    field.Clear();
+                    app.Heard("novo pedido",true);
+                    for(int n=0;n<150 && !replies.Text.EndsWith("Teste");n++) await Task.Delay(100);
+                    Assert(app.bar.Message=="Teste" && field.Text=="Novo" && !app.Visible && app.bar.Visible);
+                    Assert(Desktop.GetForegroundWindow()==target.Handle);
+                    app.ShowReply("Resposta falada na barra",true);
+                    Assert(app.bar.Message=="Resposta falada na barra" && !app.Visible);
+                    app.bar.Controls.OfType<System.Windows.Forms.Button>().Single(b=>b.Text=="Abrir").PerformClick();
+                    Assert(app.Visible && !app.bar.Visible && replies.Text.EndsWith("Resposta falada na barra"));
+                    Console.WriteLine("Floating replies, focus, automatic mode and cancellation verified");
                 }
             } catch(Exception e) {error=e;}
             finally {target.Close();}
@@ -191,7 +227,7 @@ class Tests {
         if(args.Length==1 && args[0]=="--notepad") { TestNotepad(); return; }
         if(args.Length>0 && args[0]=="login") { Console.WriteLine("Logged in using ChatGPT"); return; }
         if(args.Length>0 && args[0]=="exec") { ModelFixture(); return; }
-        if(args.Length==1 && args[0]=="--auto") { TestAuto(); return; }
+        if(args.Length==1 && args[0]=="--auto") { TestStartup(); TestAuto(); return; }
         if(args.Length>0 && args[0]=="app-server") { AudioServerFixture(); return; }
         if(args.Length==1 && args[0]=="--voice") {
             Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);

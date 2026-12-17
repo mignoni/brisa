@@ -2,6 +2,15 @@
 
 Requer Windows 10 ou 11 x64 com .NET Framework 4.8. Para gerar o programa e executar os testes, rode compilar.cmd no Prompt de Comando dentro da pasta do projeto. Abra Brisa.exe como usuário comum. O executável gerado localmente não tem assinatura digital.
 
+## Barra flutuante
+
+O Brisa abre em uma barra acima da área de trabalho, com o microfone desligado. Arraste o nome ou o texto para mover a barra.
+
+- Clique em **Iniciar** na barra para ativar a voz. Aguarde **Ouvindo** e fale. O modo inicial é **Automático**, sem confirmação por F8. Durante a escuta, o Codex recebe áudio contínuo. Cada etapa de uma tarefa envia a tela principal.
+- A barra mostra o andamento e a resposta mais recente, mesmo com o som desligado. Ela se oculta brevemente para capturar a tela e executar ações de mouse.
+- Clique em **Abrir** para ler respostas longas, consultar o histórico, digitar um pedido, conectar a conta ou mudar o modo. Abrir durante uma ação interrompe a tarefa. A escuta continua. Minimize a janela para voltar à barra.
+- **Parar** ou **F9** encerra a escuta e interrompe a tarefa. **×** fecha o programa.
+
 ## Modos e comandos de voz
 
 - **Só orientar** responde ou aponta um local.
@@ -12,7 +21,7 @@ Requer Windows 10 ou 11 x64 com .NET Framework 4.8. Para gerar o programa e exec
 
 **Recurso experimental.** O Brisa usa o Codex CLI autenticado com o ChatGPT para negociar uma chamada de áudio Realtime via WebRTC (`thread/realtime/start`). É preciso que o CLI e a conta tenham acesso ao Realtime do Codex. O login por si só não garante acesso. Não há download de modelo local ou transcrição alternativa. Se o áudio falhar, use texto. O app não acessa tokens da sessão nem pede uma chave de API.
 
-1. Marque **Voz contínua** e clique em **Iniciar** com o campo vazio. Se já houver um pedido no campo, ele também será iniciado. Para usar apenas texto, desmarque a opção.
+1. Na janela completa, marque **Voz contínua** e clique em **Iniciar** com o campo vazio. Se já houver um pedido no campo, ele também será iniciado. Para usar apenas texto, desmarque a opção.
 2. Leia as respostas na área **Respostas**, mesmo com **Falar respostas** desmarcado. O texto continua disponível após F9. Use **Nova conversa** para limpar o histórico da janela.
 3. Quando aparecer **Ouvindo**, fale um pedido curto, faça uma pausa e confira o que foi entendido. A barra mostra o volume do microfone padrão. Se ela não se mover, verifique a entrada padrão e a permissão para aplicativos da área de trabalho em Configurações do Windows > Privacidade > Microfone.
 4. Para mudar uma tarefa enquanto ela está sendo executada, comece a falar. A primeira transcrição parcial recebida cancela a tarefa. Se o serviço só enviar a frase completa, o cancelamento acontece quando ela chegar. Apenas a transcrição final do usuário inicia outra tarefa. Ações já aplicadas não são desfeitas. No modo automático, não há confirmação antes de executar. Evite conversas paralelas, vídeos e ambientes ruidosos.
@@ -47,7 +56,7 @@ O modo automático envia ao Codex a imagem do monitor principal, o pedido e os p
 
 ## Primeiro uso
 
-1. Abra o Bloco de Notas no monitor principal. Abra o Brisa e selecione **Só orientar** antes de iniciar.
+1. Abra o Bloco de Notas no monitor principal. Abra o Brisa, clique em **Abrir** e selecione **Só orientar** antes de iniciar.
 2. Com **Só orientar** marcado, pergunte “Onde fica o menu Arquivo?”. Clique em **Iniciar** e use os três segundos para ativar o Bloco de Notas. Confira a indicação ou a resposta.
 3. Para testar o controle, selecione **Confirmar com F8**. Peça “Digite Olá, mundo no campo ativo”. Ative a área de edição no intervalo inicial. Revise o texto proposto. Toque e solte **F8** para executar uma única ação. A próxima captura permite ao modelo avaliar o resultado. Use **F9** para cancelar, editar o pedido e recomeçar. O cancelamento não desfaz ações anteriores.
 ## Privacidade e limites
