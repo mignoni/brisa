@@ -11,3 +11,8 @@ reply.json
 auth.json
 dist/
 Version.g.cs
+
+*.pfx
+*.p12
+*.key
+*.pem
