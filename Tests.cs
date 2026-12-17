@@ -89,7 +89,9 @@ class Tests {
         Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);
         var target=new System.Windows.Forms.Form();
         var field=new System.Windows.Forms.TextBox();
+        field.AccessibleName="Texto";
         target.Controls.Add(field);
+        target.Controls.Add(new System.Windows.Forms.Button {Top=45,Text="Detalhes",AccessibleName="Detalhes"});
         Exception error=null;
         target.Shown+=async delegate {
             try {
@@ -148,6 +150,17 @@ class Tests {
                     target.Activate(); field.Focus();
                     Assert(!app.Visible && app.bar.Visible && app.bar.TopMost && !app.bar.ShowInTaskbar);
                     Assert(app.bar.Message=="Fala do assistente");
+                    var token=System.Threading.CancellationToken.None;
+                    var bounds=System.Windows.Forms.Screen.PrimaryScreen.Bounds;
+                    var button=await Hybrid.Locate("Onde fica o botão Detalhes?",target.Handle,bounds,token);
+                    Assert(button!=null && button.action=="point");
+                    Assert(await Hybrid.Locate("Mostre o campo Texto",target.Handle,bounds,token)!=null);
+                    field.PasswordChar='*';
+                    bool blocked=false;
+                    try { await Hybrid.CheckInput(token); } catch(InvalidDataException) { blocked=true; }
+                    Assert(blocked);
+                    field.PasswordChar='\0';
+                    Console.WriteLine("Hybrid UI Automation button, field and password guard verified");
                     field.Clear();
                     Console.WriteLine("Focus target={0} bar={1} editor={2}",target.Handle,app.bar.Handle,app.Handle);
                     app.Heard("novo pedido",true);
@@ -254,6 +267,17 @@ class Tests {
     }
     [STAThread]
     static void Main(string[] args) {
+        if(args.Length==0) {
+            Assert(Hybrid.Shortcut("Brisa, abra a calculadora.").value=="calc");
+            Assert(Hybrid.Shortcut("abra a calculadora e some 3 e 4")==null);
+            Assert(Hybrid.Shortcut("abra cmd")==null);
+            Assert(Hybrid.Shortcut("Crie uma nota com o texto Olá, Brisa!").value=="Olá, Brisa!");
+            int frames=0;
+            var token=System.Threading.CancellationToken.None;
+            var same=new byte[]{1};
+            Assert(Hybrid.Settle(()=>same,same,token).GetAwaiter().GetResult()==null);
+            Assert(Hybrid.Settle(()=>new byte[]{(byte)(++frames<3?1:2)},same,token).GetAwaiter().GetResult()[0]==2 && frames==4);
+        }
         if(args.Length==1 && args[0]=="--notepad") { TestNotepad(); return; }
         if(args.Length>0 && args[0]=="login") { Console.WriteLine("Logged in using ChatGPT"); return; }
         if(args.Length>0 && args[0]=="exec") { ModelFixture(); return; }

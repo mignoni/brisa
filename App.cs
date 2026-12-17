@@ -172,6 +172,7 @@ class Brisa : Form {
     CancellationTokenSource listening;
     Func<string,Task> say;
     bool ready;
+    Codex voiceCli;
     string queued,previousRequest="";
     int turn;
     readonly CheckBox continuous=new CheckBox();
@@ -265,6 +266,7 @@ class Brisa : Form {
             await cli.Verify(token);
             token.ThrowIfCancellationRequested();
             status.Text="Conectando ao Realtime…";
+            voiceCli=cli;
             await CodexAudio.Run(cli,handle,peak=>{
                 if(life!=listening || token.IsCancellationRequested || IsDisposed) return;
                 if(inputEnded) return;
@@ -288,7 +290,7 @@ class Brisa : Form {
         } finally {
             StopAll();
             Desktop.UnregisterHotKey(handle,2);
-            media=null; inputEnded=false; say=null; ready=false; listening=null; life.Dispose();
+            voiceCli=null; media=null; inputEnded=false; say=null; ready=false; listening=null; life.Dispose();
             if(!IsDisposed) {
                 level.Value=0; toggle.Text="Iniciar";
                 status.Text="Microfone desligado";
@@ -368,6 +370,7 @@ class Brisa : Form {
         if(busy || String.IsNullOrWhiteSpace(request)) return;
         if(ready && !compact) CollapseToBar();
         int requestTurn=turn;
+        bool independent=conversation=="";
         string task=request;
         if(conversation!="") task=conversation+"\nResposta do usuário: "+request;
         else if(ready && previousRequest!="" && previousRequest!=request)
@@ -381,28 +384,51 @@ class Brisa : Form {
         string history="",last="";
         int repeats=0;
         try {
-            result.Text="Verificando o login do ChatGPT…";
-            var cli=await Task.Run(()=>new Codex());
-            await cli.Verify(token);
+            var cli=voiceCli;
+            if(cli==null) {
+                cli=await Task.Run(()=>new Codex());
+                await cli.Verify(token);
+            }
             token.ThrowIfCancellationRequested();
             if(listening==null && !Desktop.RegisterHotKey(handle,2,0x4000,120))
                 throw new InvalidDataException("F9 indisponível. Libere o atalho antes de iniciar.");
             Hide();
             using(var hint=new Hint()) {
                 Rectangle bounds=Screen.PrimaryScreen.Bounds;
-                Notice("Preparando a tarefa…");
-                await Task.Delay(950,token);
+                if(!compact) await Task.Delay(180,token);
+                var window=Desktop.GetForegroundWindow();
+                Desktop.Check(window,bounds,token);
+                Automatic.Guard(window);
+                Step local=null;
+                if(independent) {
+                    local=Hybrid.Shortcut(request) ?? await Hybrid.Locate(request,window,bounds,token);
+                    Desktop.Check(window,bounds,token);
+                    if(local!=null && local.action!="point") {
+                        await Automatic.Execute(local,bounds,window,token);
+                        await Answer(local.message,token);
+                        return;
+                    }
+                }
+                byte[] image=null;
                 for(int i=1;i<=25;i++) {
-                    if(compact) bar.Opacity=0;
-                    await Task.Delay(80,token);
-                    var window=Desktop.GetForegroundWindow();
-                    Desktop.Check(window,bounds,token);
-                    Automatic.Guard(window);
-                    byte[] image=Desktop.Capture(bounds);
-                    RestoreBar();
-                    Notice("Analisando a tela…");
-                    var step=await cli.Ask(task,history,image,false,token,true);
-                    Desktop.Check(window,bounds,token);
+                    var step=local;
+                    if(step==null) {
+                        if(compact) bar.Opacity=0;
+                        await Task.Delay(50,token);
+                        window=Desktop.GetForegroundWindow();
+                        Desktop.Check(window,bounds,token);
+                        Automatic.Guard(window);
+                        image=await Hybrid.Settle(()=>Desktop.Capture(bounds),image,token);
+                        RestoreBar();
+                        Desktop.Check(window,bounds,token);
+                        if(image==null) {
+                            await Answer("A tela não mudou. Parei para evitar repetir a ação.",token);
+                            return;
+                        }
+                        Notice("Analisando a tela…");
+                        step=await cli.Ask(task,history,image,false,token,true);
+                        Desktop.Check(window,bounds,token);
+                    }
                     token.ThrowIfCancellationRequested();
                     result.Text=step.message;
                     if(step.action=="done" || step.action=="ask" || step.action=="point") {
@@ -421,13 +447,15 @@ class Brisa : Form {
                         throw new InvalidDataException("Ação repetida. Confira a tela antes de continuar.");
                     last=signature;
                     Notice(step.message);
-                    await Task.Delay(240,token);
-                    if(compact && step.Pointer) bar.Opacity=0;
-                    await Task.Delay(45,token);
+                    if(step.Pointer) {
+                        if(compact) { bar.Opacity=0; await Task.Delay(50,token); }
+                        if(!await Task.Run(()=>Hybrid.SameTarget(image,Desktop.Capture(bounds),step),token))
+                            throw new InvalidDataException("O alvo mudou durante a análise. Ação cancelada.");
+                    }
                     await Automatic.Execute(step,bounds,window,token);
                     RestoreBar();
                     history+="\n"+Brain.Json(step);
-                    await Task.Delay(250,token);
+                    if(step.action=="open") await Task.Delay(350,token);
                 }
                 result.Text="Limite de ações atingido. Confira o resultado antes de continuar.";
             }

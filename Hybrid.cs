@@ -1,0 +1,112 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Automation;
+
+static class Hybrid {
+    // Only complete, independent utterances can bypass visual planning.
+    internal static Step Shortcut(string request) {
+        string text=request.Trim().TrimEnd('.','!').ToLowerInvariant();
+        text=Regex.Replace(text,@"^(brisa,? )?(por favor,? )?|,? por favor$","");
+        var open=Regex.Match(text,@"^(abra|abre|abrir|inicie) (?:a |o |as )?(.+)$");
+        if(open.Success) {
+            string app;
+            switch(open.Groups[2].Value) {
+                case "calculadora": app="calc"; break;
+                case "bloco de notas": app="notepad"; break;
+                case "paint": app="paint"; break;
+                case "explorador de arquivos": app="explorer"; break;
+                case "configurações": app="settings"; break;
+                default: return null;
+            }
+            return new Step {action="open",value=app,message="Abrindo "+open.Groups[2].Value+"."};
+        }
+        var note=Regex.Match(request.Trim(),@"^(?:brisa,? )?(?:crie|faça) (?:uma )?nota (?:com o texto|dizendo) (.+)$",RegexOptions.IgnoreCase);
+        if(note.Success && note.Groups[1].Value.Length<=2000)
+            return new Step {action="note",value=note.Groups[1].Value,message="Texto inserido na nova nota."};
+        return null;
+    }
+
+    // A stalled accessibility provider cannot block the UI or queue unlimited workers.
+    static readonly SemaphoreSlim provider=new SemaphoreSlim(1);
+    static async Task<T> Query<T>(Func<T> read,T fallback,CancellationToken token) {
+        token.ThrowIfCancellationRequested();
+        if(!provider.Wait(0)) return fallback;
+        var work=Task.Run(()=>{
+            try { return read(); }
+            catch(Exception) { return fallback; }
+            finally { provider.Release(); }
+        });
+        await Task.WhenAny(work,Task.Delay(450,token));
+        token.ThrowIfCancellationRequested();
+        return work.IsCompleted?await work:fallback;
+    }
+
+    internal static Task<Step> Locate(string request,IntPtr window,Rectangle bounds,CancellationToken token) {
+        var m=Regex.Match(request.Trim(),@"^(?:brisa,? )?(?:mostre|onde fica|onde está) (?:o )?(botão|campo|menu) (.{1,80}?)\s*[?!.]?$",RegexOptions.IgnoreCase);
+        if(!m.Success) return Task.FromResult<Step>(null);
+        string kind=m.Groups[1].Value.ToLowerInvariant(),name=m.Groups[2].Value;
+        return Query<Step>(()=>{
+            var type=kind=="botão"?ControlType.Button:kind=="campo"?ControlType.Edit:ControlType.MenuItem;
+            var filter=new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,type),
+                new PropertyCondition(AutomationElement.NameProperty,name,PropertyConditionFlags.IgnoreCase),
+                new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
+            var found=AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,filter);
+            if(found.Count!=1) return null;
+            var element=found[0].Current;
+            var r=element.BoundingRectangle;
+            if(r.IsEmpty || r.Width<=0 || r.Height<=0 || element.IsPassword) return null;
+            int x=(int)(r.X+r.Width/2),y=(int)(r.Y+r.Height/2);
+            if(!bounds.Contains(x,y)) return null;
+            return new Step {action="point",value="",message="Aqui está o "+kind+" "+name+".",
+                x=(int)Math.Round((x-bounds.Left)*1000.0/(bounds.Width-1)),
+                y=(int)Math.Round((y-bounds.Top)*1000.0/(bounds.Height-1))};
+        },null,token);
+    }
+
+    internal static async Task CheckInput(CancellationToken token) {
+        bool allowed=await Query(()=>{
+            var focus=AutomationElement.FocusedElement;
+            return focus!=null && focus.Current.IsEnabled && !focus.Current.IsPassword;
+        },false,token);
+        if(!allowed) throw new InvalidDataException("Não consegui confirmar um destino seguro para digitar. Verifique o campo.");
+    }
+
+    // Sample in memory until two adjacent frames agree. Only the selected JPEG leaves this loop.
+    internal static async Task<byte[]> Settle(Func<byte[]> capture,byte[] previous,CancellationToken token) {
+        byte[] last=null;
+        for(int n=0;n<14;n++) {
+            token.ThrowIfCancellationRequested();
+            byte[] frame=await Task.Run(capture,token);
+            token.ThrowIfCancellationRequested();
+            bool changed=previous==null || !previous.SequenceEqual(frame);
+            if(changed && (n>=4 || (last!=null && last.SequenceEqual(frame)))) return frame;
+            last=frame;
+            if(n<13) await Task.Delay(80,token);
+        }
+        return null;
+    }
+
+    // Compare the intended click area again after remote inference.
+    internal static bool SameTarget(byte[] before,byte[] after,Step step) {
+        using(var a=new MemoryStream(before))
+        using(var b=new MemoryStream(after))
+        using(var first=new Bitmap(a))
+        using(var next=new Bitmap(b)) {
+            if(first.Size!=next.Size) return false;
+            var p=Desktop.Target(new Rectangle(Point.Empty,first.Size),step);
+            int changes=0;
+            for(int y=Math.Max(0,p.Y-20);y<Math.Min(first.Height,p.Y+21);y++)
+                for(int x=Math.Max(0,p.X-20);x<Math.Min(first.Width,p.X+21);x++) {
+                    var c=first.GetPixel(x,y);
+                    var d=next.GetPixel(x,y);
+                    if(Math.Abs(c.R-d.R)+Math.Abs(c.G-d.G)+Math.Abs(c.B-d.B)>72 && ++changes>=20) return false;
+                }
+            return true;
+        }
+    }
+}

@@ -63,7 +63,7 @@ class Automatic {
         s.Check(true);
         Desktop.Check(window,screen,token);
         Guard(window);
-        if(s.action=="open") { Open(s.value); await Task.Delay(550,token); return; }
+        if(s.action=="open") { Open(s.value); return; }
         if(s.action=="note") { await Note.Write(s.value,token); return; }
         if(s.action=="find" || s.action=="clickType") {
             bool find=s.action=="find";
@@ -73,6 +73,7 @@ class Automatic {
             Guard(window);
             s=new Step {action="type",value=s.value,message=s.message};
         }
+        if(s.action=="type") await Hybrid.CheckInput(token);
         await Desktop.Act(s,screen,window,token);
     }
 }
