@@ -66,11 +66,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: .github/signing
+          sparse-checkout: |
+            .github/signing
+            scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: brisa-win-x64
           path: package
+      - name: Conferir a criação de certificado com GitHub simulado
+        run: ./.github/signing/TestSetup.ps1
       - name: Testar Authenticode com chave descartável sem publicar
         shell: pwsh
         run: ./.github/signing/Sign.ps1 -Directory package/0.0.0 -Version 0.0.0 -TestOnly
@@ -102,10 +106,7 @@ jobs:
         with:
           name: brisa-signed
           path: |
-            package/*/*.exe
-            package/*/*.zip
-            package/*/*.cer
-            package/*/SHA256SUMS.txt
+            package/*/*
           if-no-files-found: error
           retention-days: 1
 

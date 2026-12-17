@@ -33,7 +33,7 @@ try {
     } else {
         if ($env:GITHUB_EVENT_NAME -ne 'push' -or $env:GITHUB_REF -cne "refs/tags/v$Version") { throw 'Not a release tag' }
         if (!$env:BRISA_SIGN_PFX -or !$env:BRISA_SIGN_PASSWORD) { throw 'Missing signing secrets. Release blocked.' }
-        $password = ConvertTo-SecureString $env:BRISA_SIGN_PASSWORD -AsPlainText -Force
+        $password = ConvertTo-SecureString ($env:BRISA_SIGN_PASSWORD.Trim()) -AsPlainText -Force
         [IO.File]::WriteAllBytes($pfx,[Convert]::FromBase64String($env:BRISA_SIGN_PFX))
         $env:BRISA_SIGN_PFX = $env:BRISA_SIGN_PASSWORD = $null
     }
