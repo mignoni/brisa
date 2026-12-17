@@ -82,9 +82,9 @@ sealed class FloatingBar : Form {
             Region=new Region(path);
         }
     }
-    internal void UpdateState(bool active,bool listening,string mode) {
-        state.Text="Brisa  ·  "+(listening?"Ouvindo":active?"Conectando…":mode);
-        state.ForeColor=listening?mint:Color.White;
+    internal void UpdateState(bool active,bool listening,string mode,bool ended=false) {
+        state.Text="Brisa  ·  "+(ended?"Executando":listening?"Ouvindo":active?"Conectando…":mode);
+        state.ForeColor=listening && !ended?mint:Color.White;
         toggle.Text=active?"Parar  F9":"Iniciar";
         toggle.BackColor=active?Color.FromArgb(109,47,65):mint;
         toggle.ForeColor=active?Color.White:BackColor;

@@ -55,6 +55,7 @@ host.addEventListener('message', async ({data}) => {
   try {
     if(data.startsWith('start:')) await start(data.slice(6));
     else if(data.startsWith('answer:')) await pc.setRemoteDescription({type:'answer',sdp:data.slice(7)});
+    else if(data==='finishInput') stream.getAudioTracks().forEach(track=>track.stop());
     else if(data==='sound'||data==='silent') remote.muted=data==='silent';
   } catch(e) { send(['NotAllowedError','NotFoundError','NotReadableError'].includes(e.name)?'mic':'failed'); }
 });

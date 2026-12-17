@@ -95,19 +95,31 @@ class Tests {
             try {
                 using(var app=new Brisa()) {
                     app.Show();
-                    app.Controls.OfType<System.Windows.Forms.CheckBox>().Single(x=>x.Text.StartsWith("Voz")).Checked=false;
-                    var combo=app.Controls.OfType<System.Windows.Forms.ComboBox>().Single();
-                    Assert(combo.SelectedIndex==2);
-                    Assert(!app.Controls.OfType<System.Windows.Forms.CheckBox>().Single(x=>x.Text=="Falar respostas").Checked);
-                    Assert(!app.Controls.OfType<System.Windows.Forms.Button>().Any(x=>x.Text.StartsWith("Testar") || x.Text=="Verificar"));
+                    var options=app.Controls.OfType<System.Windows.Forms.CheckBox>();
+                    var continuous=options.Single(x=>x.Text=="Voz contínua");
+                    var speak=options.Single(x=>x.Text=="Falar respostas");
+                    Assert(continuous.Checked && speak.Checked);
+                    Assert(!app.Controls.OfType<System.Windows.Forms.ComboBox>().Any());
+                    Assert(app.Controls.OfType<System.Windows.Forms.Button>().Single().Text=="Iniciar");
                     var boxes=app.Controls.OfType<System.Windows.Forms.TextBox>();
                     var replies=boxes.Single(x=>x.AccessibleName=="Respostas");
-                    Assert(replies.ReadOnly);
-                    boxes.Single(x=>!x.ReadOnly).Text="Teste automático";
-                    var button=app.Controls.OfType<System.Windows.Forms.Button>().Single(x=>x.Text=="Iniciar");
+                    Assert(boxes.All(x=>x.ReadOnly));
+                    app.Heard("Pare de falar as respostas",false);
+                    Assert(speak.Checked);
+                    app.Heard("Brisa, pare de falar as respostas, por favor.",true);
+                    Assert(!speak.Checked && replies.Text.Contains("escrito"));
+                    app.Heard("Volte a falar as respostas!",true);
+                    Assert(speak.Checked);
+                    app.Heard("Desative a voz contínua",true);
+                    Assert(!continuous.Checked);
+                    app.Heard("Ligue a voz contínua.",true);
+                    Assert(continuous.Checked);
+                    app.Heard("Nova conversa",true);
+                    Assert(replies.TextLength==0);
+                    speak.Checked=false;
                     for(int trial=0;trial<3;trial++) {
                         field.Clear();
-                        button.PerformClick();
+                        app.Heard("Teste automático",true);
                         for(int i=0;i<50 && app.Visible;i++) await Task.Delay(100);
                         Assert(!app.Visible);
                         target.Activate(); field.Focus();
@@ -229,6 +241,13 @@ class Tests {
                 await received.Task;
                 for(int i=0;i<30 && max==0;i++) await Task.Delay(100);
                 Assert(media.Connected && max>0);
+                media.Send("sound");
+                await Task.Delay(300);
+                Assert(await media.AudioState()=="[false,\"live\"]");
+                media.Send("silent");
+                media.Send("finishInput");
+                await Task.Delay(300);
+                Assert(await media.AudioState()=="[true,\"ended\"]");
                 await Task.Yield();
             }
         }
@@ -270,6 +289,12 @@ class Tests {
             TestWebRTC();
             return;
         }
+        Assert(Voice.Setting("Pare de falar as respostas.")==Voice.Command.Silent);
+        Assert(Voice.Setting("Desmarque a opção Falar respostas") == Voice.Command.Silent);
+        Assert(Voice.Setting("Ative as respostas faladas") == Voice.Command.Speak);
+        Assert(Voice.Setting("Não fale mais as respostas") == Voice.Command.Silent);
+        Assert(Voice.Setting("Digite: pare de falar as respostas") == Voice.Command.None);
+        Assert(Voice.Setting("Desligue o computador") == Voice.Command.None);
         TestProtocol();
         TestDiscovery();
         Assert(Marshal.SizeOf(typeof(Desktop).GetNestedType("Input",System.Reflection.BindingFlags.NonPublic))==40);

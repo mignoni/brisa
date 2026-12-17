@@ -92,7 +92,7 @@ static class CodexAudio {
     }
     static async Task<string> Stream(Process server,Attempt attempt,Action<Func<string,Task>> output,Action<string> transcript,string offer,Action<string> answer,Action<string,bool> heard,CancellationToken token) {
         var writer=new StreamWriter(server.StandardInput.BaseStream,new UTF8Encoding(false)) {AutoFlush=true};
-        var init=await Call(server,attempt,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.5.0\"},\"capabilities\":{\"experimentalApi\":true}",token);
+        var init=await Call(server,attempt,writer,1,"initialize","\"clientInfo\":{\"name\":\"brisa\",\"version\":\"0.6.0\"},\"capabilities\":{\"experimentalApi\":true}",token);
         await writer.WriteLineAsync("{\"method\":\"initialized\",\"params\":{}}");
         var version=Regex.Match(init.userAgent??"",@"/(\d{1,4}\.\d{1,4}\.\d{1,4})\b");
         if(version.Success) attempt.cli=" • CLI "+version.Groups[1].Value;
@@ -157,16 +157,16 @@ static class CodexAudio {
             }
         }
     }
-    internal static async Task<string> Run(Codex cli,IntPtr handle,Action<int> level,Action<string,bool> heard,Func<bool> speak,Action<Func<string,Task>> output,CancellationToken token,Action<string> transcript) {
-        bool audible=false;
+    internal static async Task<string> Run(Codex cli,IntPtr handle,Action<int> level,Action<string,bool> heard,Action<Action<string>> bind,Action<Func<string,Task>> output,CancellationToken token,Action<string> transcript) {
         using(var life=CancellationTokenSource.CreateLinkedTokenSource(token))
         using(var media=new WebAudio()) {
             life.CancelAfter(TimeSpan.FromSeconds(45));
             try {
+                bool bound=false;
                 string offer=await media.Open(handle,false,peak=>{
                     if(life.IsCancellationRequested) return;
                     life.CancelAfter(Timeout.Infinite);
-                    if(audible!=speak()) { audible=speak(); media.Send(audible?"sound":"silent"); }
+                    if(!bound) { bound=true; bind(media.Send); }
                     level(peak);
                 },life.Token);
                 await Task.Yield();

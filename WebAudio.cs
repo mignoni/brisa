@@ -21,6 +21,9 @@ sealed class WebAudio : IDisposable {
     const string Page="https://brisa.invalid/";
     static string loader;
 #if TESTS
+    internal Task<string> AudioState() {
+        return web.ExecuteScriptAsync("[remote.muted,stream.getAudioTracks()[0].readyState]");
+    }
     internal Task Loopback(TaskCompletionSource<bool> received) {
         web.WebMessageReceived+=(s,e)=>{ if(e.TryGetWebMessageAsString()=="received") received.TrySetResult(true); };
         return web.ExecuteScriptAsync(@"(async()=>{
