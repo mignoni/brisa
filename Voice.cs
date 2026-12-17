@@ -126,7 +126,7 @@ static class Voice {
         } finally { File.Delete(path); }
     }
     static async Task<string> Transcribe(string name,CancellationToken token) {
-        var info=new ProcessStartInfo(Cli,"-m model.bin -l pt -nt -np -t 4 -sns --prompt \"Comandos em português para um computador Windows.\" -f "+name) {
+        var info=new ProcessStartInfo(Cli,"-m model.bin -l pt -nt -np -t 4 --prompt \"Em português brasileiro. Cancelar, parar, abrir, calcular, calculadora.\" -f "+name) {
             WorkingDirectory=root,UseShellExecute=false,
             RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true,StandardOutputEncoding=Encoding.UTF8
         };
@@ -171,6 +171,8 @@ static class Voice {
                 if(pre.Count>5) pre.Dequeue();
                 loud=speech?loud+1:0;
                 if(loud<2) return null;
+                // Give Whisper the same 300 ms pre-roll even if speech starts immediately.
+                for(int pad=pre.Count;pad<5;pad++) audio.Write(new byte[3200],0,3200);
                 while(pre.Count>0) { var block=pre.Dequeue(); audio.Write(block,0,block.Length); }
                 return null;
             }

@@ -121,9 +121,10 @@ class Tests {
         if(args.Length==1 && args[0]=="--voice") {
             Voice.Install(System.Threading.CancellationToken.None).GetAwaiter().GetResult();
             var segment=new Voice.Segment();
-            var bytes=File.ReadAllBytes("testdata/abrir.pcm");
+
             int heard=0;
             for(int trial=0;trial<2;trial++) {
+                var bytes=File.ReadAllBytes(trial==0?"testdata/abrir.pcm":"testdata/cancelar.pcm");
                 for(int pos=0;pos<bytes.Length+64000;pos+=3200) {
                     var chunk=new byte[3200];
                     if(pos<bytes.Length) Array.Copy(bytes,pos,chunk,0,Math.Min(chunk.Length,bytes.Length-pos));
@@ -131,7 +132,7 @@ class Tests {
                     if(pcm==null) continue;
                     string words=Voice.Decode(pcm,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
                     Console.WriteLine("Recognized: "+words);
-                    if(words.ToLowerInvariant().Contains("calculadora")) heard++;
+                    if(trial==0?words.ToLowerInvariant().Contains("calculadora"):Voice.StopWord(words)) heard++;
                 }
             }
             Assert(heard==2);
