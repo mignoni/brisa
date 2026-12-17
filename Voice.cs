@@ -117,8 +117,17 @@ static class Voice {
         }
     }
     public static async Task<string> Decode(byte[] pcm,CancellationToken token) {
-        var info=new ProcessStartInfo(Cli,"-m model.bin -l pt -nt -np -t 4 -sns --prompt \"Comandos em português para um computador Windows.\" -f -") {
-            WorkingDirectory=root,UseShellExecute=false,RedirectStandardInput=true,
+        string name=Guid.NewGuid().ToString("N")+".wav";
+        string path=Path.Combine(root,name);
+        try {
+            token.ThrowIfCancellationRequested();
+            File.WriteAllBytes(path,Wav(pcm));
+            return await Transcribe(name,token);
+        } finally { File.Delete(path); }
+    }
+    static async Task<string> Transcribe(string name,CancellationToken token) {
+        var info=new ProcessStartInfo(Cli,"-m model.bin -l pt -nt -np -t 4 -sns --prompt \"Comandos em português para um computador Windows.\" -f "+name) {
+            WorkingDirectory=root,UseShellExecute=false,
             RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true,StandardOutputEncoding=Encoding.UTF8
         };
         token.ThrowIfCancellationRequested();
@@ -128,16 +137,12 @@ static class Voice {
         })) {
             var output=p.StandardOutput.ReadToEndAsync();
             var errors=p.StandardError.ReadToEndAsync();
-            var data=Wav(pcm);
-            try { await p.StandardInput.BaseStream.WriteAsync(data,0,data.Length,token); }
-            finally { p.StandardInput.Close(); }
             string words=(await output).Trim();
             string diagnostic=await errors;
-#if TESTS
-            Console.WriteLine("Whisper: "+data.Length+" bytes, output="+words+" diagnostics="+diagnostic);
-#endif
             p.WaitForExit();
             token.ThrowIfCancellationRequested();
+            if(diagnostic.Contains("failed to read audio") || diagnostic.Contains("failed to open audio"))
+                throw new InvalidDataException("O Whisper não conseguiu ler o áudio local.");
             if(p.ExitCode!=0) throw new InvalidDataException("O Whisper não iniciou. Verifique o Microsoft Visual C++ Redistributable x64. Código "+p.ExitCode);
             if(words.StartsWith("[") || words.StartsWith("(") || words.Length>2000) return "";
             return words;
