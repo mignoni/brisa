@@ -116,7 +116,7 @@ git tag -a v0.1.1 -m "Brisa 0.1.1"
 git push origin v0.1.1
 ```
 
-O push de uma tag `vX.Y.Z` dispara a compilação no Windows. Se os testes e a verificação da versão passarem, um segundo job confere os hashes e publica os mesmos arquivos no GitHub Releases. Apenas o job de publicação recebe permissão de escrita. Tags `v0.*` geram pré-lançamentos. A partir de `v1.0.0`, as releases são estáveis. Para corrigir uma versão publicada, crie outra tag em vez de substituir os arquivos.
+O push de uma tag `vX.Y.Z` dispara a compilação no Windows. Se os testes e a verificação da versão passarem, um segundo job confere os hashes e compara o EXE com a cópia dentro do ZIP. Um terceiro job publica os arquivos verificados no GitHub Releases. Apenas o job de publicação recebe permissão de escrita. Tags `v0.*` geram pré-lançamentos. A partir de `v1.0.0`, as releases são estáveis. Para corrigir uma versão publicada, crie outra tag em vez de substituir os arquivos.
 
 ## Contribuições e licença
 
