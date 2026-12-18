@@ -7,7 +7,7 @@
 
 O Brisa é um assistente de voz em português para Windows. Peça para abrir um aplicativo, localizar um botão ou explicar o que aparece na tela. Ele usa sua conta do ChatGPT pelo Codex, sem chave de API. É um projeto experimental independente da OpenAI.
 
-**[Baixar o EXE 1.0.4 para Windows x64](https://github.com/mignoni/brisa/releases/download/v1.0.4/Brisa-1.0.4-win-x64.exe)** · [ZIP com guias](https://github.com/mignoni/brisa/releases/download/v1.0.4/Brisa-1.0.4-win-x64.zip) · [Última versão](https://github.com/mignoni/brisa/releases/latest)
+**[Baixar o EXE 1.0.5 para Windows x64](https://github.com/mignoni/brisa/releases/download/v1.0.5/Brisa-1.0.5-win-x64.exe)** · [ZIP com guias](https://github.com/mignoni/brisa/releases/download/v1.0.5/Brisa-1.0.5-win-x64.zip) · [Última versão](https://github.com/mignoni/brisa/releases/latest)
 
 [Guia de uso](LEIA-ME.md) · [Problemas comuns](LEIA-ME.md#problemas-comuns) · [Privacidade](LEIA-ME.md#privacidade-e-limites) · [Desenvolvimento](https://github.com/mignoni/brisa/blob/main/CONTRIBUTING.md)
 
@@ -34,7 +34,7 @@ Passe o mouse sobre um ícone para ver sua função. O texto ao lado do logo ind
 | Janela | **Abrir** as respostas e preferências. Minimize a janela para voltar à barra. |
 | × | Encerrar o Brisa. |
 
-O Brisa abre uma vez por usuário e sessão do Windows. Se perder a barra, abra o EXE novamente. A barra reaparece no monitor do ponteiro ou a janela de preferências volta à frente. Para atualizar, feche o Brisa pelo **×** antes de abrir a nova versão.
+O Brisa abre uma vez por sessão do Windows. Se perder a barra, abra o EXE novamente. A barra reaparece no monitor do ponteiro ou a janela de preferências volta à frente. Para atualizar, feche todas as barras pelo **×** e atualize seus atalhos para o EXE novo. Cópias anteriores à 1.0.4 ainda podem abrir várias barras se você executar o arquivo antigo.
 
 ## O que você quer silenciar?
 

@@ -61,7 +61,7 @@ Passe o mouse sobre um ícone para ver sua função. O texto ao lado do logo ind
 | Janela | **Abrir** as respostas e preferências. Minimize a janela para voltar à barra. |
 | × | Encerrar o Brisa. |
 
-O Brisa abre uma vez por usuário e sessão do Windows. Se perder a barra, abra o EXE novamente. A barra reaparece no monitor do ponteiro ou a janela de preferências volta à frente. Para atualizar, feche o Brisa pelo **×** antes de abrir a nova versão.
+O Brisa abre uma vez por sessão do Windows. Se perder a barra, abra o EXE novamente. A barra reaparece no monitor do ponteiro ou a janela de preferências volta à frente. Para atualizar, feche todas as barras pelo **×** e atualize seus atalhos para o EXE novo. Cópias anteriores à 1.0.4 ainda podem abrir várias barras se você executar o arquivo antigo.
 
 ## Barra e voz
 
@@ -144,8 +144,8 @@ Se o resultado for `Logged in using ChatGPT`, reabra o Brisa. Se precisar entrar
 O Brisa é distribuído sem assinatura digital. Se o SmartScreen exibir um aviso, confira a origem antes de executar. Na mesma versão do GitHub, baixe `SHA256SUMS.txt`. No PowerShell, dentro da pasta do download, execute o comando correspondente ao seu arquivo. Ajuste a versão no nome se necessário.
 
 ```powershell
-Get-FileHash .\Brisa-1.0.4-win-x64.exe -Algorithm SHA256
-Get-FileHash .\Brisa-1.0.4-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Brisa-1.0.5-win-x64.exe -Algorithm SHA256
+Get-FileHash .\Brisa-1.0.5-win-x64.zip -Algorithm SHA256
 ```
 
 Compare o valor de **Hash** com a linha do mesmo arquivo no texto baixado. Se houver diferença, não abra o arquivo. O hash confere a integridade do download, mas não comprova a identidade do fornecedor. Mantenha as proteções do Windows ativadas.
