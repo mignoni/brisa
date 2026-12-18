@@ -12,6 +12,16 @@ static class Hybrid {
     internal static Step Shortcut(string request) {
         string text=request.Trim().TrimEnd('.','!').ToLowerInvariant();
         text=Regex.Replace(text,@"^(brisa,? )?(por favor,? )?|,? por favor$","");
+        string key=text switch {
+            "selecione tudo" or "selecionar tudo"=>"ctrl+a",
+            "desfaça" or "desfazer"=>"ctrl+z",
+            "abra a busca" or "localizar nesta página"=>"ctrl+f",
+            "próximo campo"=>"tab", "pressione escape"=>"escape",
+            "vá para o início"=>"home","vá para o fim"=>"end", _=>null
+        };
+        if(key!=null) return new Step {action="key",value=key,message="Atalho enviado."};
+        if(text is "role para cima" or "role para baixo" or "desça a página" or "suba a página")
+            return new Step {action="scroll",x=500,y=500,value=text.Contains("cima") || text.StartsWith("suba")?"up":"down",message="Rolagem enviada."};
         var open=Regex.Match(text,@"^(abra|abre|abrir|inicie) (?:a |o |as )?(.+)$");
         if(open.Success) {
             string app;
@@ -33,7 +43,7 @@ static class Hybrid {
 
     // A stalled accessibility provider cannot block the UI or queue unlimited workers.
     static readonly SemaphoreSlim provider=new SemaphoreSlim(1);
-    static async Task<T> Query<T>(Func<T> read,T fallback,CancellationToken token) {
+    internal static async Task<T> Query<T>(Func<T> read,T fallback,CancellationToken token,int timeout=1800) {
         token.ThrowIfCancellationRequested();
         if(!provider.Wait(0)) return fallback;
         var work=Task.Run(()=>{
@@ -48,7 +58,7 @@ static class Hybrid {
             }
             finally { provider.Release(); }
         });
-        await Task.WhenAny(work,Task.Delay(1800,token));
+        await Task.WhenAny(work,Task.Delay(timeout,token));
         token.ThrowIfCancellationRequested();
         return work.IsCompleted?await work:fallback;
     }
@@ -107,8 +117,8 @@ static class Hybrid {
     }
 
     // Continue sampling during inference. Never act on a stale layout, even if focus returns.
-    internal static async Task<Step> Observe(IntPtr window,Rectangle bounds,
-        Func<CancellationToken,Task<Step>> ask,CancellationToken token) {
+    internal static async Task<Step[]> Observe(IntPtr window,Rectangle bounds,
+        Func<CancellationToken,Task<Step[]>> ask,CancellationToken token) {
         using(var linked=CancellationTokenSource.CreateLinkedTokenSource(token)) {
             var baseline=await Task.Run(()=>Desktop.Preview(bounds),token);
             Desktop.Check(window,bounds,token);

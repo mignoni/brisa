@@ -8,6 +8,15 @@ sealed class FloatingBar : Form {
     readonly Button toggle;
     readonly Label state=new Label(),body=new Label();
     readonly float scale;
+    readonly ToolTip info=new ToolTip {AutoPopDelay=10000};
+    internal void Metrics(int actions,int requests,long first,long planning,long total,bool compat) {
+        if(IsDisposed) return;
+        info.SetToolTip(state,$"{actions} ações · {requests} planos · {(compat?"compatibilidade":"sessão")}\nPrimeira ação {(first<0?"—":first+" ms")} · IA {planning} ms · total {total} ms");
+    }
+    protected override void Dispose(bool disposing) {
+        if(disposing) info.Dispose();
+        base.Dispose(disposing);
+    }
     int peak;
     Point drag;
     readonly Color mint=Color.FromArgb(110,239,202);

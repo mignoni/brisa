@@ -87,13 +87,13 @@ static class Desktop {
     }
     public static void Check(IntPtr window,Rectangle bounds,CancellationToken token) {
         token.ThrowIfCancellationRequested();
-        if(window==IntPtr.Zero || GetForegroundWindow()!=window || Screen.PrimaryScreen.Bounds!=bounds ||
+        if(window==IntPtr.Zero || GetForegroundWindow()!=window || 
             Screen.FromHandle(window).Bounds!=bounds)
         {
 #if TESTS
             Console.WriteLine("Focus expected={0} actual={1} from={2}",window,GetForegroundWindow(),Environment.StackTrace);
 #endif
-            throw new InvalidDataException("O foco mudou ou está fora do monitor principal. Revise e tente de novo.");
+            throw new InvalidDataException("O foco mudou ou está fora da área escolhida. Revise e tente de novo.");
         }
         foreach(int key in new[]{16,17,18,91,92,119,120})
             if(GetAsyncKeyState(key)<0) throw new InvalidDataException("Solte as teclas antes de continuar.");

@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System;
 using System.IO;
 using System.Drawing;
@@ -172,6 +175,21 @@ class Brisa : Form {
     Func<string,Task> say;
     bool ready;
     Codex voiceCli;
+    Planner voicePlanner;
+    Task<ControlsMap> prepared;
+    IntPtr preparedWindow;
+    long preparedAt;
+    void PrepareControls() {
+        if(listening==null || !compact || busy || Environment.TickCount64-preparedAt<750) return;
+        var w=Desktop.GetForegroundWindow();
+        if(w==IntPtr.Zero) return;
+        try {
+            Automatic.Guard(w);
+            preparedWindow=w;
+            preparedAt=Environment.TickCount64;
+            prepared=ControlsMap.Scan(w,Screen.FromHandle(w).Bounds,listening.Token);
+        } catch(Exception) { prepared=null; }
+    }
     string queued,previousRequest="";
     int turn;
     readonly CheckBox continuous=new CheckBox();
@@ -266,6 +284,8 @@ class Brisa : Form {
             token.ThrowIfCancellationRequested();
             status.Text="Conectando ao Realtime…";
             voiceCli=cli;
+            voicePlanner=new Planner(cli);
+            voicePlanner.Warm();
             await CodexAudio.Run(cli,handle,peak=>{
                 if(life!=listening || token.IsCancellationRequested || IsDisposed) return;
                 if(inputEnded) return;
@@ -289,6 +309,7 @@ class Brisa : Form {
         } finally {
             StopAll();
             Desktop.UnregisterHotKey(handle,2);
+            voicePlanner?.Dispose(); voicePlanner=null; prepared=null;
             voiceCli=null; media=null; inputEnded=false; say=null; ready=false; listening=null; life.Dispose();
             if(!IsDisposed) {
                 level.Value=0; toggle.Text="Iniciar";
@@ -313,7 +334,7 @@ class Brisa : Form {
         int current=++turn;
         queued=null;
         if(session!=null) session.Cancel();
-        if(!final) return;
+        if(!final) { PrepareControls(); return; }
         if(Voice.StopWord(text)) {
             status.Text="Ouvindo • F9 desliga";
             previousRequest=conversation="";
@@ -381,7 +402,10 @@ class Brisa : Form {
         var token=session.Token;
         var handle=Handle;
         string history="",last="";
-        int repeats=0;
+        int repeats=0,requests=0,actions=0,replans=0;
+        var elapsed=Stopwatch.StartNew();
+        long first=-1,planning=0;
+        bool compat=false;
         try {
             var cli=voiceCli;
             if(cli==null) {
@@ -393,9 +417,13 @@ class Brisa : Form {
                 throw new InvalidDataException("F9 indisponível. Libere o atalho antes de iniciar.");
             Hide();
             using(var hint=new Hint()) {
-                Rectangle bounds=Screen.PrimaryScreen.Bounds;
+                using var temporary=voicePlanner==null?new Planner(cli):null;
+                var planner=voicePlanner??temporary;
+                var pending=new Queue<Step>();
+                ControlsMap controls=null;
                 if(!compact) await Task.Delay(180,token);
                 var window=Desktop.GetForegroundWindow();
+                var bounds=Screen.FromHandle(window).Bounds;
                 Desktop.Check(window,bounds,token);
                 Automatic.Guard(window);
                 Step local=null;
@@ -404,19 +432,25 @@ class Brisa : Form {
                     Desktop.Check(window,bounds,token);
                     if(local!=null && local.action!="point") {
                         await Automatic.Execute(local,bounds,window,token);
+                        first=elapsed.ElapsedMilliseconds;
+                        actions++;
                         await Answer(local.message,token);
                         return;
                     }
                 }
                 byte[] image=null;
                 for(int i=1;i<=25;i++) {
-                    var step=local;
+                    var step=pending.Count==0?local:pending.Dequeue();
                     if(step==null) {
                         if(compact) bar.Opacity=0;
                         await Task.Delay(50,token);
                         window=Desktop.GetForegroundWindow();
+                        bounds=Screen.FromHandle(window).Bounds;
                         Desktop.Check(window,bounds,token);
                         Automatic.Guard(window);
+                        var scan=prepared!=null && preparedWindow==window && Environment.TickCount64-preparedAt<1500?
+                            prepared:ControlsMap.Scan(window,bounds,token);
+                        prepared=null;
                         image=await Hybrid.Settle(()=>Desktop.Capture(bounds),image,token);
                         RestoreBar();
                         Desktop.Check(window,bounds,token);
@@ -425,7 +459,14 @@ class Brisa : Form {
                             return;
                         }
                         Notice("Analisando a tela…");
-                        step=await Hybrid.Observe(window,bounds,t=>cli.Ask(task,history,image,false,t,true),token);
+                        controls=await scan.WaitAsync(token);
+                        requests++;
+                        long start=elapsed.ElapsedMilliseconds;
+                        var plan=await Hybrid.Observe(window,bounds,t=>planner.Plan(task,history,image,controls.Table,t),token);
+                        planning+=elapsed.ElapsedMilliseconds-start;
+                        compat=planner.Compat;
+                        foreach(var item in plan) pending.Enqueue(item);
+                        step=pending.Dequeue();
                         Desktop.Check(window,bounds,token);
                     }
                     token.ThrowIfCancellationRequested();
@@ -451,7 +492,17 @@ class Brisa : Form {
                         if(!await Task.Run(()=>Hybrid.SameTarget(image,Desktop.Capture(bounds),step),token))
                             throw new InvalidDataException("O alvo mudou durante a análise. Ação cancelada.");
                     }
-                    await Automatic.Execute(step,bounds,window,token);
+                    if(ControlsMap.Actions.Contains(step.action)) {
+                        if(!await controls.Execute(step,token)) {
+                            if(++replans>2) throw new InvalidDataException("O controle mudou. Confira a janela e tente novamente.");
+                            pending.Clear();
+                            history+="\nControle indisponível. Reavalie a tela sem repetir o passo.";
+                            image=null;
+                            continue;
+                        }
+                    } else await Automatic.Execute(step,bounds,window,token);
+                    actions++;
+                    if(first<0) first=elapsed.ElapsedMilliseconds;
                     RestoreBar();
                     history+="\n"+Brain.Json(step);
                     if(step.action=="open") await Task.Delay(350,token);
@@ -467,6 +518,8 @@ class Brisa : Form {
 #endif
             result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
         finally {
+            bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat);
+            session.Cancel();
             if(listening==null) Desktop.UnregisterHotKey(handle,2);
             session.Dispose(); session=null; busy=false;
             if(!IsDisposed) {
