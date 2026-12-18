@@ -115,6 +115,15 @@ class Tests {
                         Assert((primary.Text=="Iniciar")==(app.phase==Setup.Ready));
                     }
                     Environment.SetEnvironmentVariable("BRISA_TEST_LOGIN",null);
+                    if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true" && Directory.Exists("dist/0.0.0")) {
+                        foreach(var state in new[]{Setup.Missing,Setup.Login,Setup.Ready}) {
+                            app.PreviewSetup(state);
+                            app.Refresh();
+                            using var preview=new System.Drawing.Bitmap(app.Width,app.Height);
+                            app.DrawToBitmap(preview,new System.Drawing.Rectangle(0,0,app.Width,app.Height));
+                            preview.Save($"dist/0.0.0/Brisa-{state}.png",System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                    }
                     var options=app.Controls.OfType<System.Windows.Forms.CheckBox>();
                     var continuous=options.Single(x=>x.Text=="Voz contínua");
                     var speak=options.Single(x=>x.Text=="Falar respostas");

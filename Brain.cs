@@ -173,7 +173,7 @@ class Codex {
             string report=await output+"\n"+await error;
             token.ThrowIfCancellationRequested();
             if(process.ExitCode!=0) {
-                if(args=="login status") return report;
+                if(args=="login status") return ChatGPT(report)?"":report;
                 if(AuthenticationFailed(report))
                     throw new InvalidDataException("O servidor recusou a sessão do Codex. Clique em Conectar para entrar novamente e depois em Iniciar.");
                 if(report.Contains("unexpected argument") || report.Contains("Unknown feature"))
@@ -199,6 +199,7 @@ class Codex {
         return false;
     }
     internal static Setup LoginState(string report) {
+        if(AuthenticationFailed(report)) return Setup.Expired;
         if(ChatGPT(report)) return Setup.Ready;
         if(report.Contains("Not logged in",StringComparison.OrdinalIgnoreCase)) return Setup.Login;
         if(report.Contains("Logged in using an API key",StringComparison.OrdinalIgnoreCase) ||

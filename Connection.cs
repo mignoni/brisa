@@ -96,6 +96,15 @@ partial class Brisa {
     CancellationTokenSource checking;
     internal static Setup Diagnose(bool installed,bool badPath,Setup auth,bool web) =>
         badPath?Setup.BadPath:!installed?Setup.Missing:auth!=Setup.Ready?auth:!web?Setup.WebView:Setup.Ready;
+#if TESTS
+    // Fixture data only. Capture the rendered form, never the user's desktop.
+    internal void PreviewSetup(Setup state) {
+        cliFound=state!=Setup.Missing;
+        loggedIn=state==Setup.Missing?null:state==Setup.Ready;
+        webFound=true;
+        PaintConnection(state);
+    }
+#endif
     void PaintConnection(Setup value) {
         if(IsDisposed || Disposing) return;
         phase=value;
@@ -151,5 +160,7 @@ partial class Brisa {
         } catch(Exception) { auth=Setup.Broken; }
         finally { checking=null; }
         PaintConnection(Diagnose(cliFound!=false,bad,auth,webFound==true));
+        if(!IsDisposed && phase==Setup.Ready && result.Text.StartsWith("Login concluído"))
+            result.Text="Login confirmado. Clique em Iniciar para falar com o Brisa.";
     }
 }

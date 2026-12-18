@@ -405,7 +405,7 @@ partial class Brisa : Form {
             var cli=await Task.Run(()=>new Codex());
             result.Text="Conclua o login no navegador. Se ele não abrir, use codex login no PowerShell.";
             await cli.Login(session.Token);
-            result.Text="Login concluído. Conferindo os componentes…";
+            result.Text="Login concluído. Confira o estado dos componentes acima.";
         } catch(InvalidDataException ex) { result.Text=ex.Message; }
         catch(OperationCanceledException) { result.Text="Tempo esgotado. Tente conectar novamente."; }
         catch(Exception) { result.Text="Não foi possível abrir o Codex CLI. Confira a instalação no LEIA-ME."; }
