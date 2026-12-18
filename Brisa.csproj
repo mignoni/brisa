@@ -20,6 +20,7 @@
     <OutputType>Exe</OutputType>
     <StartupObject>Tests</StartupObject>
     <AssemblyName>Tests</AssemblyName>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DefineConstants>$(DefineConstants);TESTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

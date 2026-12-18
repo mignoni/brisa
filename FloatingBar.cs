@@ -5,13 +5,21 @@ using System.Windows.Forms;
 
 // Independent top-level window so hiding the editor doesn't hide the microphone.
 sealed class FloatingBar : Form {
-    readonly Button toggle;
+    readonly Button toggle,scope;
+    internal bool WindowOnly {get;private set;}
+    internal void SetScope(bool single) {
+        WindowOnly=single;
+        scope.Text=single?"Janela":"Monitor";
+        scope.ForeColor=single?mint:Color.White;
+    }
+    internal void LockScope(bool locked) { if(!IsDisposed) scope.Enabled=!locked; }
+
     readonly Label state=new Label(),body=new Label();
     readonly float scale;
     readonly ToolTip info=new ToolTip {AutoPopDelay=10000};
-    internal void Metrics(int actions,int requests,long first,long planning,long total,bool compat) {
+    internal void Metrics(int actions,int requests,long first,long planning,long total,bool compat,string capture) {
         if(IsDisposed) return;
-        info.SetToolTip(state,$"{actions} ações · {requests} planos · {(compat?"compatibilidade":"sessão")}\nPrimeira ação {(first<0?"—":first+" ms")} · IA {planning} ms · total {total} ms");
+        info.SetToolTip(state,$"{actions} ações · {requests} planos · {capture} · {(compat?"compatibilidade":"sessão")}\nPrimeira ação {(first<0?"—":first+" ms")} · IA {planning} ms · total {total} ms");
     }
     protected override void Dispose(bool disposing) {
         if(disposing) info.Dispose();
@@ -48,7 +56,7 @@ sealed class FloatingBar : Form {
         BackColor=Color.FromArgb(22,27,46);
         ForeColor=Color.White;
         var area=Screen.PrimaryScreen.WorkingArea;
-        using(var g=CreateGraphics()) scale=Math.Min(g.DpiX/96f,(area.Width-16)/474f);
+        using(var g=CreateGraphics()) scale=Math.Min(g.DpiX/96f,(area.Width-16)/568f);
         Font=new Font("Segoe UI",Px(14),GraphicsUnit.Pixel);
         state.SetBounds(Px(48),0,Px(182),Px(54));
         state.TextAlign=ContentAlignment.MiddleLeft;
@@ -57,9 +65,12 @@ sealed class FloatingBar : Form {
         body.Visible=false; body.UseMnemonic=false; body.AutoEllipsis=true;
         body.ForeColor=Color.FromArgb(235,239,255);
         Controls.Add(state); Controls.Add(body);
-        toggle=AddButton("Iniciar",235,97,startStop);
-        AddButton("Abrir",340,76,open);
-        var exit=AddButton("×",424,36,Close);
+        scope=AddButton("Monitor",235,86,()=>SetScope(!WindowOnly));
+        scope.AccessibleName="Alternar entre monitor e janela ativa";
+        info.SetToolTip(scope,"Área enviada ao Codex. Clique para alternar entre monitor ativo e janela.");
+        toggle=AddButton("Iniciar",329,97,startStop);
+        AddButton("Abrir",434,76,open);
+        var exit=AddButton("×",518,36,Close);
         exit.AccessibleName="Encerrar o Brisa";
         exit.BackColor=BackColor;
         foreach(Control c in new Control[]{this,state,body}) {
@@ -73,7 +84,7 @@ sealed class FloatingBar : Form {
                 Place(new Point(p.X-drag.X,p.Y-drag.Y),Screen.FromPoint(p).WorkingArea);
             };
         }
-        ClientSize=new Size(Px(474),Px(54));
+        ClientSize=new Size(Px(568),Px(54));
         Location=new Point(area.Left+(area.Width-Width)/2,area.Bottom-Height-Px(22));
         RoundEdges();
         UpdateState(false,false,"Automático");

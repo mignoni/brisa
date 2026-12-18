@@ -343,6 +343,13 @@ class Brisa : Form {
             return;
         }
         status.Text="Ouvindo • F9 desliga";
+        string scope=text.Trim().TrimEnd('.','!').ToLowerInvariant();
+        if(scope is "capture só a janela" or "use a janela ativa" or "use o monitor inteiro") {
+            bar.SetScope(scope!="use o monitor inteiro");
+            prepared=null;
+            ShowReply(bar.WindowOnly?"Captura limitada à janela ativa.":"Captura do monitor da janela ativa.");
+            return;
+        }
         if(Configure(Voice.Setting(text))) return;
         if(!continuous.Checked) EndInput();
         queued=text;
@@ -406,6 +413,8 @@ class Brisa : Form {
         var elapsed=Stopwatch.StartNew();
         long first=-1,planning=0;
         bool compat=false;
+        bar.LockScope(true);
+        using var capture=new Capture{Single=bar.WindowOnly};
         try {
             var cli=voiceCli;
             if(cli==null) {
@@ -423,7 +432,9 @@ class Brisa : Form {
                 ControlsMap controls=null;
                 if(!compact) await Task.Delay(180,token);
                 var window=Desktop.GetForegroundWindow();
-                var bounds=Screen.FromHandle(window).Bounds;
+                var original=window;
+                Rectangle Area()=>capture.Single?Capture.WindowRect(window):Screen.FromHandle(window).Bounds;
+                var bounds=Area();
                 Desktop.Check(window,bounds,token);
                 Automatic.Guard(window);
                 Step local=null;
@@ -431,6 +442,12 @@ class Brisa : Form {
                     local=Hybrid.Shortcut(request) ?? await Hybrid.Locate(request,window,bounds,token);
                     Desktop.Check(window,bounds,token);
                     if(local!=null && local.action!="point") {
+                        if(local.action=="scroll") {
+                            var rect=Rectangle.Intersect(bounds,Capture.WindowRect(window));
+                            if(rect.IsEmpty) throw new InvalidDataException("Janela fora da tela.");
+                            local.x=(int)((rect.Left+rect.Width/2-bounds.Left)*1000L/bounds.Width);
+                            local.y=(int)((rect.Top+rect.Height/2-bounds.Top)*1000L/bounds.Height);
+                        }
                         await Automatic.Execute(local,bounds,window,token);
                         first=elapsed.ElapsedMilliseconds;
                         actions++;
@@ -445,13 +462,15 @@ class Brisa : Form {
                         if(compact) bar.Opacity=0;
                         await Task.Delay(50,token);
                         window=Desktop.GetForegroundWindow();
-                        bounds=Screen.FromHandle(window).Bounds;
+                        if(capture.Single && window!=original)
+                            throw new InvalidDataException("A janela ativa mudou. Peça de novo na janela desejada.");
+                        bounds=Area();
                         Desktop.Check(window,bounds,token);
                         Automatic.Guard(window);
                         var scan=prepared!=null && preparedWindow==window && Environment.TickCount64-preparedAt<1500?
                             prepared:ControlsMap.Scan(window,bounds,token);
                         prepared=null;
-                        image=await Hybrid.Settle(()=>Desktop.Capture(bounds),image,token);
+                        image=await Hybrid.Settle(()=>capture.Read(window,bounds,token),image,token);
                         RestoreBar();
                         Desktop.Check(window,bounds,token);
                         if(image==null) {
@@ -489,7 +508,7 @@ class Brisa : Form {
                     Notice(step.message);
                     if(step.Pointer) {
                         if(compact) { bar.Opacity=0; await Task.Delay(50,token); }
-                        if(!await Task.Run(()=>Hybrid.SameTarget(image,Desktop.Capture(bounds),step),token))
+                        if(!await Task.Run(()=>Hybrid.SameTarget(image,capture.Read(window,bounds,token),step),token))
                             throw new InvalidDataException("O alvo mudou durante a análise. Ação cancelada.");
                     }
                     if(ControlsMap.Actions.Contains(step.action)) {
@@ -518,7 +537,8 @@ class Brisa : Form {
 #endif
             result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
         finally {
-            bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat);
+            bar.LockScope(false);
+            bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat,requests==0?"local":capture.Mode);
             session.Cancel();
             if(listening==null) Desktop.UnregisterHotKey(handle,2);
             session.Dispose(); session=null; busy=false;

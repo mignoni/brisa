@@ -87,8 +87,8 @@ static class Desktop {
     }
     public static void Check(IntPtr window,Rectangle bounds,CancellationToken token) {
         token.ThrowIfCancellationRequested();
-        if(window==IntPtr.Zero || GetForegroundWindow()!=window || 
-            Screen.FromHandle(window).Bounds!=bounds)
+        if(window==IntPtr.Zero || GetForegroundWindow()!=window ||
+            (Screen.FromHandle(window).Bounds!=bounds && Capture.WindowRect(window)!=bounds))
         {
 #if TESTS
             Console.WriteLine("Focus expected={0} actual={1} from={2}",window,GetForegroundWindow(),Environment.StackTrace);

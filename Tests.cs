@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+using System.Text.Json;
 using System.Linq;
 using System.Threading.Tasks;
 using System;
@@ -155,6 +157,12 @@ class Tests {
                     var button=await Hybrid.Locate("Onde fica o botão Detalhes?",target.Handle,bounds,token);
                     Assert(button!=null && button.action=="point");
                     Assert(await Hybrid.Locate("Mostre o campo Texto",target.Handle,bounds,token)!=null);
+                    var map=await ControlsMap.Scan(target.Handle,bounds,token);
+                    var table=JsonNode.Parse(map.Table).AsArray();
+                    int id=(int)table.Single(row=>(string)row["name"]=="Texto")["id"];
+                    field.Clear();
+                    Assert(await map.Execute(new Step{action="fill",x=id,value="UIA"},token));
+                    Assert(field.Text=="UIA");
                     field.PasswordChar='*';
                     bool blocked=false;
                     try { await Hybrid.CheckInput(token); } catch(InvalidDataException) { blocked=true; }
@@ -186,6 +194,32 @@ class Tests {
         if(task.Contains("novo pedido")) value=task.Contains("Novo")?"":"Novo";
         var s=new Step { action=value==""?"done":"type",message="Teste",value=value };
         File.WriteAllText("reply.json",Brain.Json(new Automatic { step=s,safe=true }));
+    }
+    static void PlannerFixture() {
+        var input=new StreamReader(Console.OpenStandardInput(),System.Text.Encoding.UTF8);
+        Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+        void Emit(object obj)=>Console.WriteLine(JsonSerializer.Serialize(obj));
+        int turns=0;
+        while(input.ReadLine() is string line) {
+            var msg=JsonNode.Parse(line);
+            string method=(string)msg["method"];
+            if(method==null || method=="initialized") continue;
+            object result=method switch {
+                "account/read"=>new {account=new {type="chatgpt"}},
+                "mcpServerStatus/list"=>new {data=Array.Empty<string>()},
+                "thread/start"=>new {thread=new {id="test"},sandbox=new {type="readOnly"}},
+                _=>new {}
+            };
+            Emit(new {id=msg["id"],result});
+            if(method!="turn/start") continue;
+            string task=(string)msg["params"]["input"][0]["text"];
+            string value=task.Contains("novo pedido")?(turns==0?"Novo":""):turns switch {0=>"Olá ",1=>"Brisa!",_=>""};
+            turns++;
+            var step=new {action=value==""?"done":"type",value,x=0,y=0,message="Teste"};
+            Emit(new {id="tool",method="item/tool/call",@params=new {threadId="test",tool="brisa_plan",arguments=new {steps=new[]{new {step,safe=true}}}}});
+            Assert(input.ReadLine().Contains("success"));
+            Emit(new {method="turn/completed",@params=new {threadId="test"}});
+        }
     }
     static void AudioServerFixture() {
         var input=new StreamReader(Console.OpenStandardInput(),System.Text.Encoding.UTF8);
@@ -273,6 +307,10 @@ class Tests {
             Assert(Hybrid.Shortcut("Crie uma nota com o texto Olá, Brisa!").value=="Olá, Brisa!");
             Assert(Hybrid.SceneChanged(new byte[4],new byte[]{100,100,0,0}));
             Assert(!Hybrid.SceneChanged(new byte[8],new byte[]{0,0,0,0,0,0,0,100}));
+            var batch=JsonNode.Parse("""{"steps":[{"safe":true,"step":{"action":"focus","x":1,"y":0,"value":"","message":"A"}},{"safe":true,"step":{"action":"fill","x":1,"y":0,"value":"abc","message":"B"}}]}""");
+            Assert(Planner.Decode(batch).Length==2);
+            batch["steps"][0]["step"]["action"]="click";
+            Reject(()=>Planner.Decode(batch));
             int frames=0;
             var token=System.Threading.CancellationToken.None;
             var same=new byte[]{1};
@@ -283,7 +321,7 @@ class Tests {
         if(args.Length>0 && args[0]=="login") { Console.WriteLine("Logged in using ChatGPT"); return; }
         if(args.Length>0 && args[0]=="exec") { ModelFixture(); return; }
         if(args.Length==1 && args[0]=="--auto") { TestStartup(); TestAuto(); return; }
-        if(args.Length>0 && args[0]=="app-server") { AudioServerFixture(); return; }
+        if(args.Length>0 && args[0]=="app-server") { if(args.Contains("plugins")) PlannerFixture(); else AudioServerFixture(); return; }
         if(args.Length==1 && args[0]=="--voice") {
             Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);
             var cli=new Codex();
