@@ -177,8 +177,18 @@ class Tests {
                     app.bar.UpdateState(true,true,"Automático");
                     Assert(icons.Any(b=>b.AccessibleName=="Parar (F9)"));
                     if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true" && Directory.Exists("dist/0.0.0")) {
+                        app.bar.Reveal();
+                        app.bar.Refresh();
+                        Assert(icons.All(b=>b.Visible));
                         using var toolbar=new System.Drawing.Bitmap(app.bar.Width,app.bar.Height);
                         app.bar.DrawToBitmap(toolbar,app.bar.ClientRectangle);
+                        app.bar.Hide();
+                        foreach(var b in icons) {
+                            bool drawn=false;
+                            for(int x=b.Left;x<b.Right;x++) for(int y=b.Top;y<b.Bottom;y++)
+                                if(toolbar.GetPixel(x,y).G>180) drawn=true;
+                            Assert(drawn);
+                        }
                         toolbar.Save("dist/0.0.0/Brisa-Bar.png",System.Drawing.Imaging.ImageFormat.Png);
                     }
                     app.bar.UpdateState(false,false,"Automático");
