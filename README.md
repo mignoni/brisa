@@ -9,7 +9,7 @@ O Brisa é um assistente de voz em português para Windows. Peça para abrir um 
 
 **[Baixar o EXE 1.0.5 para Windows x64](https://github.com/mignoni/brisa/releases/download/v1.0.5/Brisa-1.0.5-win-x64.exe)** · [ZIP com guias](https://github.com/mignoni/brisa/releases/download/v1.0.5/Brisa-1.0.5-win-x64.zip) · [Última versão](https://github.com/mignoni/brisa/releases/latest)
 
-[Guia de uso](LEIA-ME.md) · [Problemas comuns](LEIA-ME.md#problemas-comuns) · [Privacidade](LEIA-ME.md#privacidade-e-limites) · [Desenvolvimento](https://github.com/mignoni/brisa/blob/main/CONTRIBUTING.md)
+[Site do Brisa](https://mignoni.github.io/brisa/) · [Guia de uso](LEIA-ME.md) · [Problemas comuns](LEIA-ME.md#problemas-comuns) · [Privacidade](LEIA-ME.md#privacidade-e-limites) · [Desenvolvimento](https://github.com/mignoni/brisa/blob/main/CONTRIBUTING.md)
 
 ## Comece em cinco passos
 
