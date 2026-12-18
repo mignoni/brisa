@@ -1,0 +1,74 @@
+*{box-sizing:border-box}
+body{margin:0;color:#131f3c;font:16px/1.6 "Segoe UI",Arial,sans-serif}
+header,footer,section{width:min(1110px,89%);margin:auto}
+header,footer,nav,.brand,.bubble,.git,.hero .download{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:1rem}
+header{height:96px}
+nav{gap:40px}
+a{color:#4730bc;font-weight:600;text-underline-offset:4px}
+header a,footer a,.hero a{color:inherit;text-decoration:none}
+a:hover{ text-decoration:underline}
+a:focus-visible,summary:focus-visible{outline:3px solid #6436f6;outline-offset:5px}
+.brand{font-size:29px;letter-spacing:-1.3px;gap:10px;font-weight:750}
+.git{gap:8px;border:1px solid #13264642;border-radius:25px;padding:7px 18px}
+.sky{background:#daf3fa url(imagens/vale.webp) center bottom/100% 100% no-repeat;text-align:center}
+.hero{padding:clamp(46px,5vw,92px) 16px 85px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{line-height:1.12;letter-spacing:-.05em}
+h1{font-size:clamp(48px,6.5vw,100px);letter-spacing:-.065em}
+em{font:italic 1.1em/1 Georgia,serif;letter-spacing:-.065em;color:#5232cc}
+.hero p{font-size:clamp(18px,1.55vw,23px);line-height:1.48;margin:22px auto 30px;color:#2e405b}
+.hero .download{background:#5031db;color:white;margin:auto;width:fit-content;gap:13px;padding:15px 27px;border-radius:40px;font-size:18px;box-shadow:0 6px 18px #4623b52b}
+.hero .download:hover{background:#391bb8;text-decoration:none}
+.download svg{width:19px}
+small{display:block;margin:12px auto;color:#314462;font-size:14px}
+.example{margin:72px auto 0;width:min(100%,440px)}
+.example img{width:100%;height:auto;border-radius:17px;box-shadow:0 14px 32px #0d335852;display:block}
+.bubble{margin:0 auto 16px;background:white;border-radius:26px;gap:11px;font-weight:600;width:fit-content;padding:10px 19px;box-shadow:0 5px 24px #0a255427}
+svg:not(.download svg){width:23px;fill:none;stroke:#5838db;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+section{padding:90px 0}
+h2{font-size:clamp(34px,3.6vw,54px);text-align:center;margin-bottom:50px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5%}
+.grid article svg{width:54px;padding:13px;background:#edeaff;border-radius:16px;stroke-width:1.65;margin-bottom:15px}
+.grid article:nth-child(2) svg{background:#d6f8f2;stroke:#007968}
+.grid article:last-child svg{background:#e2f1ff;stroke:#2360c2}
+h3{font-size:23px;letter-spacing:-.035em}
+section p{color:#47556c;margin:10px 0 16px}
+q{font-style:italic;font-weight:500;color:#45319a}
+.tint{background:linear-gradient(125deg,#f6f6ff,#e4f8ff)}
+#guia{display:grid;grid-template-columns:1.1fr 1fr;gap:9%;align-items:center}
+#guia h2{text-align:left;margin-bottom:36px}
+#guia img{width:100%;height:auto;box-shadow:0 20px 54px #12336626;border-radius:8px}
+ol{list-style:none;counter-reset:step;padding:0}
+li{position:relative;padding-left:54px;margin-bottom:26px;counter-increment:step}
+li:before{content:counter(step);position:absolute;left:0;top:-4px;background:#e3dffd;color:#4623ab;font-weight:700;border-radius:50%;width:36px;text-align:center;line-height:36px}
+kbd{border:1px solid #a7aecb;background:white;border-radius:5px;padding:2px 5px}
+#duvidas{max-width:780px}
+details,footer{border-top:1px solid #dce3eb}
+summary{cursor:pointer;font-weight:600;font-size:19px;list-style:none;padding:20px 0;display:flex;justify-content:space-between;gap:20px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';color:#5031db}
+details[open] summary:after{content:'−'}
+details p{margin:0 0 24px}
+footer{padding:30px 0;font-size:14px}
+@media(max-width:850px){
+.sky{background-size:auto 78%;background-image:linear-gradient(#d0f2ff,transparent 30%),url(imagens/vale.webp);background-size:100% 100%,auto 100%}
+nav{gap:18px}
+.grid,#guia{grid-template-columns:1fr;gap:36px}
+section{max-width:520px;padding:60px 0}
+h2{margin-bottom:36px}
+footer{flex-direction:column;text-align:center}
+}
+@media(max-width:650px){
+header{height:auto;padding-top:20px;flex-wrap:wrap}
+nav{order:3;width:100%;justify-content:center;font-size:14px}
+.hero{padding:40px 16px 55px}
+h1{font-size:clamp(42px,11vw,62px)}
+em{display:block;font-size:1.25em}
+.hero p{max-width:375px;text-wrap:balance;margin:18px auto 24px}
+.hero br{display:none}
+.sky{background-size:100% 100%,auto 70%;background-image:linear-gradient(#ceeffe 30%,#e4f5fce6 49%,transparent 73%),url(imagens/vale.webp)}
+.bubble{font-size:14px;padding:10px 13px}
+.example{margin-top:84px}
+small{font-size:13px}
+}

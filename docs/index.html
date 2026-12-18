@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brisa — Controle o Windows por voz</title>
+<meta name="description" content="Abra aplicativos, dite textos e tire dúvidas sobre a tela com o Brisa. Assistente de voz de código aberto para Windows 10 e 11.">
+<link rel="icon" href="imagens/brisa.png">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<main>
+<div class="sky" id="inicio">
+<header>
+<a class="brand" href="#inicio"><img src="imagens/brisa.png" width="40" height="40" alt="">Brisa</a>
+<nav><a href="#recursos">Recursos</a><a href="#guia">Como usar</a><a href="#duvidas">Dúvidas</a></nav>
+<a class="git" href="https://github.com/mignoni/brisa">GitHub <span aria-hidden="true">↗</span></a>
+</header>
+<div class="hero">
+<h1>Seu Windows, <em>por voz.</em></h1>
+<p>Peça ao Brisa para abrir aplicativos, escrever textos<br> ou explicar o que aparece na sua tela.</p>
+<a class="download" href="https://github.com/mignoni/brisa/releases/latest"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M0 0h9v9H0zm11 0h9v9h-9zM0 11h9v9H0zm11 0h9v9h-9z"/></svg>Baixar para Windows</a>
+<small><a id="version" href="https://github.com/mignoni/brisa/releases/latest">Última versão</a> &nbsp;·&nbsp; Windows 10 e 11 &nbsp;·&nbsp; x64</small>
+<div class="example">
+<div class="bubble"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m5-9v14m5-17v20m5-16v12m5-9v6"/></svg>“Brisa, abra a calculadora.”</div>
+<img src="imagens/barra.png" alt="Barra flutuante do Brisa ouvindo, com controles de microfone, parar, abrir e fechar" width="412" height="54">
+</div>
+</div>
+</div>
+<section id="recursos">
+<h2>O que você pode pedir?</h2>
+<div class="grid">
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="15" rx="3"/><path d="M2 8h20M7 5.5h.1M12 12l4 10 1-5 5-1z" fill="#edeaff"/></svg>
+<h3>Controle aplicativos</h3><p>Abra programas, navegue por menus e peça para clicar em um botão.</p><q>Abra o Bloco de Notas.</q></article>
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
+<h3>Escreva falando</h3><p>Dite uma nota e mude o pedido enquanto o Brisa executa a tarefa.</p><q>Escreva uma lista de compras.</q></article>
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3m-8 0H5q-2 0-2-2v-3M2 12q10-13 20 0-10 13-20 0Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+<h3>Entenda a tela</h3><p>Tire dúvidas sobre uma janela e escolha ouvir ou ler a resposta na barra.</p><q>O que significa esse aviso?</q></article>
+</div>
+</section>
+<div class="tint">
+<section id="guia">
+<div>
+<h2>Como usar o Brisa</h2>
+<ol>
+<li><h3>Baixe e abra o arquivo</h3><p>Execute o <a class="download" href="https://github.com/mignoni/brisa/releases/latest">EXE para Windows</a>. Se estiver atualizando, feche as barras antigas pelo × e troque o atalho.</p></li>
+<li><h3>Conecte sua conta</h3><p>Se aparecer uma engrenagem, clique nela. Siga as instruções para instalar o <a href="https://openai.com/codex/">Codex</a> e entrar com o ChatGPT. Você não precisa de chave de API.</p></li>
+<li><h3>Faça seu primeiro pedido</h3><p>Feche conteúdos privados. Clique em ▶ na barra, permita o uso do microfone e aguarde <b>Ouvindo</b>. Diga “Abra a calculadora”.</p></li>
+<li><h3>Controle a escuta</h3><p>O microfone riscado silencia sua voz sem cancelar a tarefa. Pressione <kbd>F9</kbd> para parar a tarefa e a escuta.</p></li>
+</ol>
+<a href="https://github.com/mignoni/brisa/blob/main/LEIA-ME.md">Ler o guia completo ↗</a>
+</div>
+<img loading="lazy" src="imagens/conectado.png" alt="Janela do Brisa com ChatGPT conectado, voz contínua e respostas faladas habilitadas" width="582" height="625">
+</section>
+</div>
+<section id="duvidas">
+<h2>Dúvidas frequentes</h2>
+<details><summary>O que preciso para usar?</summary><p>Windows 10 x64 a partir da compilação 19041 ou Windows 11 x64, internet, microfone e uma conta com acesso ao Codex e à voz em tempo real. O Brisa tem código aberto. O uso de voz e imagens consome os limites da sua conta.</p></details>
+<details><summary>O que é compartilhado com o Codex?</summary><p>O Brisa envia áudio enquanto escuta e imagens da tela em consultas visuais. Por padrão, captura o monitor inteiro da janela ativa. Para limitar a captura, abra a janela do Brisa e escolha <b>Avançadas → Somente a janela ativa</b>. O assistente pode clicar e digitar automaticamente. Supervisione as ações e evite tarefas sensíveis.</p></details>
+<details><summary>Por que o Windows pode exibir um aviso?</summary><p>O EXE é distribuído sem assinatura digital. Confira a origem do arquivo e compare o SHA-256 com o publicado no <a href="https://github.com/mignoni/brisa/releases/latest">GitHub Releases</a> antes de executar.</p></details>
+<details><summary>Como desativar as respostas faladas?</summary><p>Diga “Pare de falar as respostas” ou desmarque <b>Falar respostas</b> na janela do Brisa. Você continua lendo as respostas na barra.</p></details>
+</section>
+</main>
+<footer><a class="brand" href="#inicio"><img src="imagens/brisa.png" alt="" width="32" height="32">Brisa</a><span>Projeto independente, sem vínculo com a OpenAI.</span><a href="https://github.com/mignoni/brisa/issues">Relatar problema ↗</a></footer>
+</body>
+</html>
