@@ -74,8 +74,7 @@ class Brisa : Form {
     Color ink=Color.FromArgb(26,35,70);
     Color blue=Color.FromArgb(59,66,188);
     [STAThread] static void Main() {
-        Embedded.Install();
-        Desktop.SetProcessDPIAware();
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 

@@ -222,7 +222,6 @@ class Tests {
         input.ReadLine();
     }
     static void TestWebRTC() {
-        Embedded.Install();
         Exception failure=null;
         using(var form=new System.Windows.Forms.Form()) {
             form.Shown+=async delegate {

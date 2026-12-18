@@ -10,16 +10,12 @@ static class Embedded {
         using(var s=typeof(Embedded).Assembly.GetManifestResourceStream(name))
         using(var b=new MemoryStream()) { s.CopyTo(b); return b.ToArray(); }
     }
-    public static void Install() {
-        AppDomain.CurrentDomain.AssemblyResolve+=(sender,e)=>
-            new AssemblyName(e.Name).Name=="Microsoft.Web.WebView2.Core"?Assembly.Load(Read("Core.dll")):null;
-    }
 }
 
 // All WebView2 calls and callbacks run on the WinForms UI thread.
 sealed class WebAudio : IDisposable {
     const string Page="https://brisa.invalid/";
-    static string loader;
+
 #if TESTS
     internal Task<string> AudioState() {
         return web.ExecuteScriptAsync("[remote.muted,stream.getAudioTracks()[0].readyState]");
@@ -64,12 +60,6 @@ sealed class WebAudio : IDisposable {
         Failure.TrySetException(new InvalidDataException(message));
     }
     public async Task<string> Open(IntPtr handle,bool test,Action<int> level,CancellationToken token) {
-        if(loader==null) {
-            var path=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"Brisa-"+Guid.NewGuid().ToString("N"))).FullName;
-            File.WriteAllBytes(Path.Combine(path,"WebView2Loader.dll"),Embedded.Read("Loader.dll"));
-            CoreWebView2Environment.SetLoaderDllFolderPath(path);
-            loader=path;
-        }
         var profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Brisa","WebView2");
         string flags="--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling";
 #if TESTS
