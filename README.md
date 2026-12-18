@@ -59,7 +59,7 @@ A voz continua no Realtime do Codex com o login do ChatGPT. Os atalhos abaixo s�
 
 | Experimente dizer | O que acontece |
 | --- | --- |
-| “Role para baixo”, “próximo campo”, “selecione tudo”, “maximize a janela”, “aumente o volume”, “abra uma nova aba” | Executa atalhos na janela ativa. |
+| “Role para baixo”, “mais um pouco” (até 15 segundos depois na mesma janela), “próximo campo”, “selecione tudo”, “maximize a janela”, “aumente o volume”, “abra uma nova aba” | Executa atalhos na janela ativa. |
 | “Abra a calculadora” | O Windows recebe o pedido de abertura. Também funciona com Bloco de Notas, Paint, Explorador de Arquivos e Configurações. |
 | “Crie uma nota com o texto Comprar café” | O Brisa abre o Bloco de Notas e insere o texto se encontrar um novo editor vazio. |
 | “Onde fica o botão Salvar?” | O Brisa usa o Windows UI Automation e destaca o controle quando encontra um único botão visível com esse nome. Também aceita “mostre o campo Nome” e “mostre o menu Arquivo”. |

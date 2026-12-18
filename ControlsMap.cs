@@ -24,11 +24,13 @@ sealed class ControlsMap(IntPtr window, Rectangle bounds) {
             var walker=TreeWalker.ControlViewWalker;
             var pending=new Queue<AutomationElement>();
             pending.Enqueue(AutomationElement.FromHandle(window));
+            long deadline=Environment.TickCount64+340;
             int budget=240;
             while(pending.Count>0 && budget>0 && result.targets.Count<64) {
                 var parent=pending.Dequeue();
                 for(var node=walker.GetFirstChild(parent);node!=null && --budget>0 && result.targets.Count<64;node=walker.GetNextSibling(node)) {
                     token.ThrowIfCancellationRequested();
+                    if(Environment.TickCount64>=deadline) return result;
                     var c=node.Current;
                     if(c.IsPassword || !c.IsEnabled || c.IsOffscreen) continue;
                     if(c.ControlType!=ControlType.Edit) pending.Enqueue(node);

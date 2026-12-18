@@ -116,8 +116,12 @@ sealed class Planner(Codex cli) : IDisposable {
             }
         }
         // No proposals were released. Use the previous restricted CLI path.
+#if TESTS
+        throw new InvalidDataException("O teste exigia planejamento persistente.");
+#else
         await cli.Verify(token);
         return [await cli.Ask(task,history,image,false,token,true)];
+#endif
     }
     async Task<Step[]> Turn(string task,string history,byte[] image,string table,CancellationToken token) {
         var start=await Rpc("thread/start",new {ephemeral=true,sandbox="read-only",approvalPolicy="never",

@@ -93,7 +93,10 @@ class Tests {
         var field=new System.Windows.Forms.TextBox();
         field.AccessibleName="Texto";
         target.Controls.Add(field);
-        target.Controls.Add(new System.Windows.Forms.Button {Top=45,Text="Detalhes",AccessibleName="Detalhes"});
+        bool invoked=false;
+        var details=new System.Windows.Forms.Button {Top=45,Text="Detalhes",AccessibleName="Detalhes"};
+        details.Click+=delegate {invoked=true;};
+        target.Controls.Add(details);
         Exception error=null;
         target.Shown+=async delegate {
             try {
@@ -163,6 +166,13 @@ class Tests {
                     field.Clear();
                     Assert(await map.Execute(new Step{action="fill",x=id,value="UIA"},token));
                     Assert(field.Text=="UIA");
+                    Assert(!await map.Execute(new Step{action="fill",x=id,value="Sobrescrever"},token));
+                    int control=(int)table.Single(row=>(string)row["name"]=="Detalhes")["id"];
+                    Assert(await map.Execute(new Step{action="invoke",x=control,value=""},token));
+                    for(int n=0;n<10 && !invoked;n++) await Task.Delay(50);
+                    Assert(invoked);
+                    field.Focus();
+                    Console.WriteLine("Verified UIA invoke, safe fill and persistent planner");
                     field.PasswordChar='*';
                     bool blocked=false;
                     try { await Hybrid.CheckInput(token); } catch(InvalidDataException) { blocked=true; }

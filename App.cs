@@ -178,7 +178,9 @@ class Brisa : Form {
     Planner voicePlanner;
     Task<ControlsMap> prepared;
     IntPtr preparedWindow;
-    long preparedAt;
+    long preparedAt,scrollAt;
+    IntPtr scrolledWindow;
+    string scrollDirection;
     void PrepareControls() {
         if(listening==null || !compact || busy || Environment.TickCount64-preparedAt<750) return;
         var w=Desktop.GetForegroundWindow();
@@ -445,7 +447,10 @@ class Brisa : Form {
                         await Answer("Comando enviado.",token);
                         return;
                     }
-                    local=Hybrid.Shortcut(request) ?? await Hybrid.Locate(request,window,bounds,token);
+                    string words=request.Trim().TrimEnd('.','!').ToLowerInvariant();
+                    if((words is "mais um pouco" or "role mais") && window==scrolledWindow && Environment.TickCount64-scrollAt<15000)
+                        local=new Step {action="scroll",value=scrollDirection,message="Rolagem enviada."};
+                    else local=Hybrid.Shortcut(request) ?? await Hybrid.Locate(request,window,bounds,token);
                     Desktop.Check(window,bounds,token);
                     if(local!=null && local.action!="point") {
                         if(local.action=="scroll") {
@@ -454,7 +459,13 @@ class Brisa : Form {
                             local.x=(int)((rect.Left+rect.Width/2-bounds.Left)*1000L/bounds.Width);
                             local.y=(int)((rect.Top+rect.Height/2-bounds.Top)*1000L/bounds.Height);
                         }
+                        if(local.Pointer && capture.Single) Desktop.ValidateOwner(window,Desktop.Target(bounds,local));
                         await Automatic.Execute(local,bounds,window,token);
+                        if(local.action=="scroll") {
+                            scrollAt=Environment.TickCount64;
+                            scrolledWindow=window;
+                            scrollDirection=local.value;
+                        }
                         first=elapsed.ElapsedMilliseconds;
                         actions++;
                         await Answer(local.message,token);
@@ -517,6 +528,7 @@ class Brisa : Form {
                         if(!await Task.Run(()=>Hybrid.SameTarget(image,capture.Read(window,bounds,token),step),token))
                             throw new InvalidDataException("O alvo mudou durante a análise. Ação cancelada.");
                     }
+                    if(step.Pointer && capture.Single) Desktop.ValidateOwner(window,Desktop.Target(bounds,step));
                     if(ControlsMap.Actions.Contains(step.action)) {
                         if(!await controls.Execute(step,token)) {
                             if(++replans>2) throw new InvalidDataException("O controle mudou. Confira a janela e tente novamente.");

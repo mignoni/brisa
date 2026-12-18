@@ -8,7 +8,12 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 static class Desktop {
-    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flag);
+    internal static void ValidateOwner(IntPtr hwnd,Point point) {
+        if(GetAncestor(WindowFromPoint(point),2)!=hwnd)
+            throw new InvalidDataException("Outra janela cobre o alvo. A ação foi interrompida.");
+    }
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h,int id);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
