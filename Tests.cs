@@ -5,6 +5,33 @@ using System.Threading.Tasks;
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+partial class Brisa {
+    internal async Task TestMute(WebAudio audio) {
+        media=audio;
+        ready=true;
+        bar.UpdateState(true,true,"Automático");
+        using var running=session=new System.Threading.CancellationTokenSource();
+        try {
+            foreach(bool silent in new[]{true,false}) {
+                bar.microphone.PerformClick();
+                for(int i=0;i<100 && changingMic;i++) await Task.Delay(30);
+                AssertMic(!changingMic && muted==silent);
+                var sender=await audio.SenderState();
+                Console.WriteLine("Mic test "+sender);
+                AssertMic(sender==(silent?"""["connected",false,false]""":"""["connected",true,false]"""));
+                AssertMic(bar.microphone.AccessibleName==(silent?"Reativar microfone":"Silenciar microfone"));
+                if(silent) {
+                    Heard("cancelar",false);
+                    Heard("cancelar",true);
+                    AssertMic(!running.IsCancellationRequested);
+                }
+            }
+        } finally {session=null; media=null; ready=false;}
+        static void AssertMic(bool success) {
+            if(!success) throw new Exception("Falha na verificação do microfone");
+        }
+    }
+}
 class Tests {
     static void Assert(bool ok) { if(!ok) throw new Exception("Falha no teste"); }
     static void Reject(Action check) {
@@ -132,6 +159,12 @@ class Tests {
                             preview.Save($"dist/0.0.0/Brisa-{state}.png",System.Drawing.Imaging.ImageFormat.Png);
                         }
                     }
+                    Assert(!app.WindowOnly && !app.bar.microphone.Enabled);
+                    Assert(!app.bar.Controls.OfType<System.Windows.Forms.Button>().Any(b=>b.Text is "Monitor" or "Janela"));
+                    app.Heard("Use a janela ativa",true);
+                    Assert(app.WindowOnly);
+                    app.Heard("Use o monitor inteiro",true);
+                    Assert(!app.WindowOnly);
                     var options=app.Controls.OfType<System.Windows.Forms.CheckBox>();
                     var continuous=options.Single(x=>x.Text=="Voz contínua");
                     var speak=options.Single(x=>x.Text=="Falar respostas");
@@ -303,7 +336,7 @@ class Tests {
                     await Loopback(form.Handle,true);
                     using(var app=new Brisa()) {
                         app.CollapseToBar();
-                        await Loopback(app.Handle,false);
+                        await Loopback(app.Handle,false,app);
                         Assert(app.bar.Visible && !app.Visible);
                     }
                 }
@@ -314,7 +347,7 @@ class Tests {
         }
         if(failure!=null) throw failure;
     }
-    static async Task Loopback(IntPtr handle,bool sample) {
+    static async Task Loopback(IntPtr handle,bool sample,Brisa app=null) {
         using(var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30)))
         using(var media=new WebAudio()) {
             var received=new TaskCompletionSource<bool>();
@@ -330,6 +363,7 @@ class Tests {
                 media.Send("sound");
                 await Task.Delay(300);
                 Assert(await media.AudioState()=="[false,\"live\"]");
+                if(app!=null) await app.TestMute(media);
                 media.Send("silent");
                 media.Send("finishInput");
                 await Task.Delay(300);

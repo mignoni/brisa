@@ -17,6 +17,8 @@ sealed class WebAudio : IDisposable {
     const string Page="https://brisa.invalid/";
 
 #if TESTS
+    internal Task<string> SenderState() =>
+        web.ExecuteScriptAsync("[pc.connectionState,pc.getSenders().find(s=>s.track?.kind==='audio').track.enabled,remote.muted]");
     internal Task<string> AudioState() {
         return web.ExecuteScriptAsync("[remote.muted,stream.getAudioTracks()[0].readyState]");
     }
@@ -56,6 +58,15 @@ sealed class WebAudio : IDisposable {
     public readonly TaskCompletionSource<bool> Failure=new TaskCompletionSource<bool>();
     public bool Connected {get;private set;}
     public void Send(string message) { if(web!=null) web.PostWebMessageAsString(message); }
+    internal async Task<bool> SetMuted(bool mute) {
+        try {
+            var answer=await web.ExecuteScriptAsync(mute?"setMicEnabled(false)":"setMicEnabled(true)")
+                .WaitAsync(TimeSpan.FromSeconds(2));
+            if(answer=="true") return true;
+        } catch(Exception) { /* Fail closed if the audio engine cannot confirm the change. */ }
+        Fail("Não foi possível confirmar o estado do microfone. A chamada foi encerrada por segurança.");
+        return false;
+    }
     void Fail(string message) {
         Failure.TrySetException(new InvalidDataException(message));
     }

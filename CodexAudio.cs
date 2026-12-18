@@ -157,7 +157,7 @@ static class CodexAudio {
             }
         }
     }
-    internal static async Task<string> Run(Codex cli,IntPtr handle,Action<int> level,Action<string,bool> heard,Action<Action<string>> bind,Action<Func<string,Task>> output,CancellationToken token,Action<string> transcript) {
+    internal static async Task<string> Run(Codex cli,IntPtr handle,Action<int> level,Action<string,bool> heard,Action<WebAudio> bind,Action<Func<string,Task>> output,CancellationToken token,Action<string> transcript) {
         using(var life=CancellationTokenSource.CreateLinkedTokenSource(token))
         using(var media=new WebAudio()) {
             life.CancelAfter(TimeSpan.FromSeconds(45));
@@ -166,7 +166,7 @@ static class CodexAudio {
                 string offer=await media.Open(handle,false,peak=>{
                     if(life.IsCancellationRequested) return;
                     life.CancelAfter(Timeout.Infinite);
-                    if(!bound) { bound=true; bind(media.Send); }
+                    if(!bound) { bound=true; bind(media); }
                     level(peak);
                 },life.Token);
                 await Task.Yield();

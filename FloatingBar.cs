@@ -5,14 +5,40 @@ using System.Windows.Forms;
 
 // Independent top-level window so hiding the editor doesn't hide the microphone.
 sealed class FloatingBar : Form {
-    readonly Button toggle,scope;
-    internal bool WindowOnly {get;private set;}
-    internal void SetScope(bool single) {
-        WindowOnly=single;
-        scope.Text=single?"Janela":"Monitor";
-        scope.ForeColor=single?mint:Color.White;
+    readonly Button toggle;
+    internal readonly Button microphone;
+    bool muted;
+    void PaintMic(object sender,PaintEventArgs e) {
+        var g=e.Graphics;
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        var color=!microphone.Enabled?Color.FromArgb(142,153,178):muted?Color.White:mint;
+        using var pen=new Pen(color,2*scale) {StartCap=LineCap.Round,EndCap=LineCap.Round};
+        g.TranslateTransform(microphone.Width/2f,microphone.Height/2f);
+        using var capsule=new GraphicsPath();
+        capsule.AddRoundedRectangle(new RectangleF(-4*scale,-11*scale,8*scale,14*scale),new SizeF(4*scale,4*scale));
+        g.DrawPath(pen,capsule);
+        g.DrawArc(pen,-8*scale,-9*scale,16*scale,16*scale,0,180);
+        g.DrawLine(pen,0,7*scale,0,11*scale);
+        g.DrawLine(pen,-4*scale,11*scale,4*scale,11*scale);
+        if(muted) {
+            using var gap=new Pen(microphone.BackColor,5*scale);
+            g.DrawLine(gap,-10*scale,-10*scale,10*scale,10*scale);
+            g.DrawLine(pen,-10*scale,-10*scale,10*scale,10*scale);
+        }
     }
-    internal void LockScope(bool locked) { if(!IsDisposed) scope.Enabled=!locked; }
+    internal void MicState(bool live,bool silent,bool changing=false) {
+        muted=silent;
+        microphone.Enabled=live && !changing;
+        microphone.BackColor=muted?Color.FromArgb(166,48,72):Color.FromArgb(47,54,78);
+        microphone.AccessibleName=!live?"Microfone desligado":changing?"Ajustando microfone":muted?"Reativar microfone":"Silenciar microfone";
+        info.SetToolTip(microphone,microphone.AccessibleName);
+        microphone.Invalidate();
+        if(live) {
+            state.Text=changing?"Ajustando…":muted?"Microfone mudo":"Brisa  ·  Ouvindo";
+            state.ForeColor=muted?Color.FromArgb(255,175,185):mint;
+        }
+        if(!live || muted || changing) Meter(0);
+    }
 
     readonly Label state=new Label(),body=new Label();
     readonly float scale;
@@ -47,7 +73,7 @@ sealed class FloatingBar : Form {
         Controls.Add(b);
         return b;
     }
-    internal FloatingBar(Action startStop,Action open) {
+    internal FloatingBar(Action startStop,Action open,Action mute) {
         Text="Brisa";
         FormBorderStyle=FormBorderStyle.None;
         StartPosition=FormStartPosition.Manual;
@@ -56,7 +82,7 @@ sealed class FloatingBar : Form {
         BackColor=Color.FromArgb(22,27,46);
         ForeColor=Color.White;
         var area=Screen.PrimaryScreen.WorkingArea;
-        using(var g=CreateGraphics()) scale=Math.Min(g.DpiX/96f,(area.Width-16)/568f);
+        using(var g=CreateGraphics()) scale=Math.Min(g.DpiX/96f,(area.Width-16)/524f);
         Font=new Font("Segoe UI",Px(14),GraphicsUnit.Pixel);
         state.SetBounds(Px(48),0,Px(182),Px(54));
         state.TextAlign=ContentAlignment.MiddleLeft;
@@ -65,12 +91,11 @@ sealed class FloatingBar : Form {
         body.Visible=false; body.UseMnemonic=false; body.AutoEllipsis=true;
         body.ForeColor=Color.FromArgb(235,239,255);
         Controls.Add(state); Controls.Add(body);
-        scope=AddButton("Monitor",235,86,()=>SetScope(!WindowOnly));
-        scope.AccessibleName="Alternar entre monitor e janela ativa";
-        info.SetToolTip(scope,"Área enviada ao Codex. Clique para alternar entre monitor ativo e janela.");
-        toggle=AddButton("Iniciar",329,97,startStop);
-        AddButton("Abrir",434,76,open);
-        var exit=AddButton("×",518,36,Close);
+        microphone=AddButton("",235,42,mute);
+        microphone.Paint+=PaintMic;
+        toggle=AddButton("Iniciar",285,97,startStop);
+        AddButton("Abrir",390,76,open);
+        var exit=AddButton("×",474,36,Close);
         exit.AccessibleName="Encerrar o Brisa";
         exit.BackColor=BackColor;
         foreach(Control c in new Control[]{this,state,body}) {
@@ -84,7 +109,7 @@ sealed class FloatingBar : Form {
                 Place(new Point(p.X-drag.X,p.Y-drag.Y),Screen.FromPoint(p).WorkingArea);
             };
         }
-        ClientSize=new Size(Px(568),Px(54));
+        ClientSize=new Size(Px(524),Px(54));
         Location=new Point(area.Left+(area.Width-Width)/2,area.Bottom-Height-Px(22));
         RoundEdges();
         UpdateState(false,false,"Automático");
@@ -123,7 +148,7 @@ sealed class FloatingBar : Form {
         toggle.Text=active?"Parar  F9":"Iniciar";
         toggle.BackColor=active?Color.FromArgb(109,47,65):mint;
         toggle.ForeColor=active?Color.White:BackColor;
-        if(!listening) Meter(0);
+        MicState(listening && !ended,listening && !ended && muted);
     }
     internal void Meter(int value) {
         if(peak==value) return;

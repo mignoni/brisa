@@ -10,6 +10,12 @@ remote.muted = true;
 pc.ontrack = e => { remote.srcObject = new MediaStream([e.track]); };
 const channel = pc.createDataChannel('oai-events');
 let stream, context, source, timer, disconnect;
+function setMicEnabled(enabled) {
+  const track = stream?.getAudioTracks()[0];
+  if (!track || track.readyState !== 'live' || !pc.getSenders().some(s => s.track === track)) return false;
+  track.enabled = enabled;
+  return track.enabled === enabled;
+}
 async function start(sample) {
   context = new AudioContext(sample ? {sinkId:{type:'none'}} : {});
   if(sample) send('context:'+context.state);
@@ -43,6 +49,7 @@ async function start(sample) {
     send('ready');
     if(source) source.start(context.currentTime + 0.6);
     timer = setInterval(()=>{
+      if (!track.enabled) return;
       meter.getFloatTimeDomainData(data);
       const peak = data.reduce((v,x)=>Math.max(v,Math.abs(x)),0);
       send('level:'+Math.min(100,Math.round(peak*328)));

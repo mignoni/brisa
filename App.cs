@@ -71,7 +71,31 @@ partial class Brisa : Form {
     string conversation="";
     CancellationTokenSource session;
     TaskCompletionSource<bool> spoken;
-    Action<string> media;
+    WebAudio media;
+    bool muted,changingMic;
+    internal bool WindowOnly {get;private set;}
+    readonly ContextMenuStrip settings=new();
+    readonly ToolStripMenuItem monitorItem=new("Monitor inteiro"),windowItem=new("Somente a janela ativa");
+    LinkLabel advanced;
+    void SetScope(bool single) {
+        WindowOnly=single;
+        windowItem.Checked=single;
+        monitorItem.Checked=!single;
+        prepared=null;
+    }
+    async void ToggleMic() {
+        var audio=media;
+        if(audio==null || !ready || inputEnded || changingMic) return;
+        changingMic=true;
+        bar.MicState(true,muted,true);
+        var next=!muted;
+        if(!await audio.SetMuted(next) || media!=audio || IsDisposed || inputEnded) return;
+        muted=next;
+        changingMic=false;
+        bar.MicState(true,muted);
+        level.Value=0;
+        status.Text=muted?"Microfone mudo • F9 desliga":"Ouvindo • F9 desliga";
+    }
     bool inputEnded;
     bool busy;
     Color ink=Color.FromArgb(26,35,70);
@@ -136,8 +160,20 @@ partial class Brisa : Form {
             ClearConversation();
         });
         reconnect=HeaderLink("Reconectar",412,127,delegate { Account(); });
-        Put(continuous,27,238,210,32,"Voz contínua").Checked=true;
-        Put(speak,279,238,240,32,"Falar respostas").Checked=true;
+        Put(continuous,27,238,157,32,"Voz contínua").Checked=true;
+        Put(speak,193,238,166,32,"Falar respostas").Checked=true;
+        advanced=HeaderLink("Avançadas",374,165,delegate {
+            settings.Show(advanced,new Point(0,advanced.Height));
+        });
+        advanced.Top=238;
+        advanced.AccessibleName="Configurações avançadas";
+        settings.Items.Add(new ToolStripLabel("Área compartilhada com o Brisa"));
+        settings.Items.Add(new ToolStripSeparator());
+        settings.Items.AddRange(new ToolStripItem[]{monitorItem,windowItem});
+        monitorItem.Click+=delegate { SetScope(false); };
+        windowItem.Click+=delegate { SetScope(true); };
+        SetScope(false);
+        Disposed+=delegate { settings.Dispose(); };
         speak.CheckedChanged+=delegate { UpdateAudio(); };
         toggle=ActionButton("Iniciar",27,512,delegate { StartClicked(); },true);
         Put(status,26,341,320,24,"Microfone desligado");
@@ -162,7 +198,7 @@ partial class Brisa : Form {
         card.SetBounds((int)(27*scale),(int)(65*scale),(int)(512*scale),(int)(157*scale));
         Controls.Add(card);
         card.RefreshRequested+=CheckSetup;
-        bar=new FloatingBar(StartClicked,ExpandEditor);
+        bar=new FloatingBar(StartClicked,ExpandEditor,ToggleMic);
         PaintConnection(Setup.Checking);
         bar.Shown+=delegate {if(phase==Setup.Checking) CheckSetup();};
         Shown+=delegate {if(phase==Setup.Checking) CheckSetup();};
@@ -215,6 +251,7 @@ partial class Brisa : Form {
         Hide();
         bar.UpdateState(listening!=null,ready,"Automático",inputEnded);
         if(listening==null) bar.Connection(phase);
+        else if(ready && !inputEnded) bar.MicState(true,muted,changingMic);
         bar.Display(lastReply);
         bar.Opacity=1;
         bar.Show();
@@ -250,11 +287,11 @@ partial class Brisa : Form {
         if(!busy && queued==null) Listen();
     }
     void UpdateAudio() {
-        if(media!=null) media(speak.Checked?"sound":"silent");
+        if(media!=null) media.Send(speak.Checked?"sound":"silent");
         if(!speak.Checked && spoken!=null) spoken.TrySetResult(false);
     }
     void EndInput() {
-        if(media!=null) media("finishInput");
+        if(media!=null) media.Send("finishInput");
         inputEnded=true;
         level.Value=0;
         status.Text="Microfone desligado";
@@ -301,7 +338,7 @@ partial class Brisa : Form {
             voicePlanner.Warm();
             await CodexAudio.Run(cli,handle,peak=>{
                 if(life!=listening || token.IsCancellationRequested || IsDisposed) return;
-                if(inputEnded) return;
+                if(inputEnded || muted || changingMic) return;
                 level.Value=peak;
                 bar.Meter(peak);
                 if(ready) return;
@@ -323,7 +360,7 @@ partial class Brisa : Form {
             StopAll();
             Desktop.UnregisterHotKey(handle,2);
             voicePlanner?.Dispose(); voicePlanner=null; prepared=null;
-            voiceCli=null; media=null; inputEnded=false; say=null; ready=false; listening=null; life.Dispose();
+            voiceCli=null; media=null; muted=changingMic=false; inputEnded=false; say=null; ready=false; listening=null; life.Dispose();
             if(!IsDisposed) {
                 level.Value=0;
                 status.Text="Microfone desligado";
@@ -340,7 +377,7 @@ partial class Brisa : Form {
         }
     }
     internal async void Heard(string text,bool final) {
-        if(inputEnded || IsDisposed) return;
+        if(inputEnded || muted || changingMic || IsDisposed) return;
         if(text=="") {
             if(final) result.Text="Não entendi. Tente novamente.";
             if(final) status.Text="Ouvindo • F9 desliga";
@@ -363,9 +400,8 @@ partial class Brisa : Form {
         status.Text="Ouvindo • F9 desliga";
         string scope=text.Trim().TrimEnd('.','!').ToLowerInvariant();
         if(scope is "capture só a janela" or "use a janela ativa" or "use o monitor inteiro") {
-            bar.SetScope(scope!="use o monitor inteiro");
-            prepared=null;
-            ShowReply(bar.WindowOnly?"Captura limitada à janela ativa.":"Captura do monitor da janela ativa.");
+            SetScope(scope!="use o monitor inteiro");
+            ShowReply(WindowOnly?"Captura limitada à janela ativa.":"Captura do monitor da janela ativa.");
             return;
         }
         if(Configure(Voice.Setting(text))) return;
@@ -431,8 +467,8 @@ partial class Brisa : Form {
         var elapsed=Stopwatch.StartNew();
         long first=-1,planning=0;
         bool compat=false;
-        bar.LockScope(true);
-        using var capture=new ScreenCapture{Single=bar.WindowOnly};
+        advanced.Enabled=false;
+        using var capture=new ScreenCapture{Single=WindowOnly};
         try {
             var cli=voiceCli;
             if(cli==null) {
@@ -571,7 +607,7 @@ partial class Brisa : Form {
 #endif
             result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
         finally {
-            bar.LockScope(false);
+            if(!IsDisposed) advanced.Enabled=true;
             bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat,requests==0?"local":capture.Mode);
             session.Cancel();
             if(listening==null) Desktop.UnregisterHotKey(handle,2);

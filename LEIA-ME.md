@@ -4,7 +4,7 @@ Requer Windows 10 (build 19041 ou superior) ou Windows 11 x64. O EXE inclui o .N
 
 ## Novidades da versão 1.0.0
 
-- **Monitor** acompanha o monitor da janela em primeiro plano, inclusive em outra tela. A imagem inclui outros aplicativos visíveis. Clique em **Monitor** para alternar para **Janela** ou diga “use a janela ativa”. Para voltar, diga “use o monitor inteiro”. A opção vale durante esta execução do Brisa.
+- **Monitor** acompanha o monitor da janela em primeiro plano, inclusive em outra tela. A imagem inclui outros aplicativos visíveis. O padrão é **Monitor inteiro**. Para limitar a captura, escolha **Abrir → Avançadas → Somente a janela ativa** ou diga “use a janela ativa”. Para voltar, diga “use o monitor inteiro”. A opção vale durante esta execução do Brisa.
 - **Janela** limita as imagens enviadas à janela ativa no começo da tarefa visual. Se outra janela assumir o foco ou o Windows não fornecer a imagem isolada, a tarefa para. Menus em janelas separadas podem ficar de fora. A análise de mudanças também utiliza pequenas amostras locais da região visível, que não são enviadas.
 - Passe o mouse sobre o nome na barra depois de um pedido. A dica mostra quantas ações e consultas ocorreram, tempo até a primeira ação, espera do planejador e tempo total em milissegundos. A medição começa depois da transcrição. O total pode incluir a narração e o marcador visual.
 - A captura usa Windows Graphics Capture e Direct3D 11 para ajustar a imagem até 1600 pixels no lado maior. A conversão JPEG ocorre na CPU. Em **Monitor**, o Brisa tenta GDI quando o caminho gráfico não está disponível.
@@ -29,6 +29,9 @@ O login é consultado localmente com `codex login status`. Uma sessão reconheci
 ## Barra flutuante
 
 O Brisa abre em uma barra acima da área de trabalho, com o microfone desligado. Arraste o nome ou o texto para mover a barra.
+
+- Durante a escuta, clique no **microfone** e aguarde **Microfone mudo** antes de conversar em particular. O ícone fica vermelho e riscado. Clique nele de novo para voltar a falar com o Brisa.
+- No mudo, a chamada continua conectada e o computador envia silêncio. O Windows pode manter o indicador de microfone ativo. As tarefas, a análise de tela e as respostas continuam. O mudo não desfaz áudio já enviado. Para interromper tudo, pressione **F9**. Ao iniciar outra chamada, o microfone volta ligado.
 
 - Clique em **Iniciar**, aguarde **Ouvindo** e faça um pedido em português. O Brisa executa ações automaticamente, sem pedir confirmação. A barra mostra o progresso e a última resposta.
 - Use **Abrir** para consultar o histórico, mudar as opções de voz ou conectar a conta. Abrir durante uma ação interrompe a tarefa. Minimize a janela para voltar à barra.
