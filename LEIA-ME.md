@@ -14,15 +14,15 @@ Requer Windows 10 (build 19041 ou superior) ou Windows 11 x64. O EXE inclui o .N
 
 ## Primeira conexão
 
-Ao abrir, o Brisa verifica o Codex CLI, o tipo de login e o WebView2. A verificação não abre o microfone nem captura a tela. Se aparecer **Configurar** na barra, clique para ver as pendências.
+Ao abrir, o Brisa verifica o que falta para começar. Clique em **Ver detalhes** para consultar as verificações individuais. A verificação não abre o microfone nem captura a tela. Se aparecer **Configurar** na barra, clique para ver as pendências.
 
 | Estado | Como continuar |
 | --- | --- |
-| Codex ausente | Use **Obter Codex para Windows** para abrir a página oficial. Após instalar, abra o Codex e clique em **Verificar de novo**. |
-| Login pendente ou chave de API | Clique em **Conectar com o ChatGPT** e termine o login no navegador. A conexão será verificada novamente. |
-| Caminho inválido | Corrija ou remova a variável BRISA_CODEX_EXE e reinicie o Brisa. |
-| Falta WebView2 | Use **Instalar WebView2** para abrir a página da Microsoft e instalar o runtime Evergreen. |
-| Codex conectado | Clique em **Iniciar**. A conexão com o Realtime e o microfone são verificados nessa etapa. |
+| Instalar Codex | Use **Baixar Codex** para abrir a página oficial. Após instalar, abra o Codex e clique em **Verificar de novo**. |
+| Entrar na conta | Clique em **Entrar com o ChatGPT** e termine o login no navegador. A conexão será verificada novamente. |
+| Ajustar Codex | Corrija ou remova a variável BRISA_CODEX_EXE e reinicie o Brisa. |
+| Preparar voz | Use **Abrir página da Microsoft** para abrir a página da Microsoft e instalar o runtime Evergreen. |
+| Tudo pronto | Clique em **Iniciar**. A conexão com o Realtime e o microfone são verificados nessa etapa. |
 
 O login é consultado localmente com `codex login status`. Uma sessão reconhecida ainda pode ser recusada pelo serviço. Use **Reconectar** para entrar de novo. Se o microfone estiver bloqueado, libere o acesso para aplicativos da área de trabalho e clique em **Verificar de novo** antes de iniciar.
 
@@ -56,7 +56,7 @@ Enquanto a escuta estiver ativa, qualquer voz próxima poderá emitir comandos. 
 
 O Brisa tenta o protocolo WebRTC v3 do Codex. Se o serviço ou CLI rejeitar a versão ou o modelo antes da conexão, tenta v1 uma vez. Não repete a chamada em caso de recusa de login, falta de permissão ou limite de uso. Uma falha não desmarca a opção de voz nem deixa o microfone ligado.
 
-Se houver erro, anote a etapa e os códigos exibidos abaixo de **Respostas**. HTTP 401 indica recusa de autenticação. Use **Conectar com o ChatGPT** e entre de novo. HTTP 403 indica acesso negado e HTTP 429 pode indicar limite de uso. A versão do CLI aparece quando informada pelo Codex. Não compartilhe tokens nem arquivos de login.
+Se houver erro, anote a etapa e os códigos exibidos abaixo de **Respostas**. HTTP 401 indica recusa de autenticação. Use **Entrar com o ChatGPT** e entre de novo. HTTP 403 indica acesso negado e HTTP 429 pode indicar limite de uso. A versão do CLI aparece quando informada pelo Codex. Não compartilhe tokens nem arquivos de login.
 
 Se a chamada falhar, atualize o Codex e confira o [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) e a permissão de microfone para aplicativos da área de trabalho. Redes que bloqueiam WebRTC podem impedir a conexão.
 
@@ -88,7 +88,7 @@ Depois de uma ação, o Brisa amostra a tela em intervalos de pelo menos 80 ms e
    codex --version
    ```
 
-2. Reinicie o Brisa e clique em **Iniciar**. O Brisa confere o login do CLI automaticamente. Se for necessário entrar, use **Conectar com o ChatGPT** e autorize o login no navegador. Se o navegador não abrir, rode `codex login` no PowerShell. A sessão é gerenciada pelo CLI e independe do aplicativo ChatGPT.
+2. Reinicie o Brisa e clique em **Iniciar**. O Brisa confere o login do CLI automaticamente. Se for necessário entrar, use **Entrar com o ChatGPT** e autorize o login no navegador. Se o navegador não abrir, rode `codex login` no PowerShell. A sessão é gerenciada pelo CLI e independe do aplicativo ChatGPT.
 3. Se o CLI usa uma API key e você quiser trocar o método de autenticação, execute `codex logout` seguido de `codex login` e escolha ChatGPT. Isso também muda a sessão dos outros usos desse perfil do Codex. Nenhuma chave é exigida pelo Brisa. Aplicam-se a disponibilidade, os limites e as políticas do Codex na sua conta.
 4. Se o programa não encontrar o Codex, confira o PATH. Ele busca codex.exe e o binário nativo do pacote npm global x64. Para instalação personalizada, defina a variável de ambiente BRISA_CODEX_EXE com o caminho absoluto do codex.exe oficial e reinicie o Brisa. Não use um arquivo .cmd ou .ps1. Se uma opção do CLI for incompatível, atualize o Codex antes de iniciar.
 

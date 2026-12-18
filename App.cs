@@ -150,7 +150,7 @@ partial class Brisa : Form {
         result.Multiline=true; result.ReadOnly=true; result.ScrollBars=ScrollBars.Vertical;
         result.BorderStyle=BorderStyle.None; result.BackColor=BackColor;
         result.AccessibleName="Avisos";
-        Put(result,27,525,512,58,"Ações automáticas. O Codex recebe o áudio e a tela. F9 interrompe.");
+        Put(result,27,525,512,58,"O Brisa pode agir por você. O Codex recebe seu áudio e imagens da tela. Pressione F9 para parar.");
         result.ForeColor=Color.FromArgb(70,82,111);
         float scale;
         using(var g=CreateGraphics()) scale=g.DpiX/96f;
@@ -288,14 +288,14 @@ partial class Brisa : Form {
         inputEnded=false;
         if(!compact) CollapseToBar();
         bar.UpdateState(true,false,"Automático");
-        Notice("Conectando ao Codex…");
+        Notice("Conectando…");
         string failure=null;
         try {
-            status.Text="Conferindo login do Codex…";
+            status.Text="Verificando sua conta…";
             var cli=await Task.Run(()=>new Codex());
             await cli.Verify(token);
             token.ThrowIfCancellationRequested();
-            status.Text="Conectando ao Realtime…";
+            status.Text="Preparando a voz…";
             voiceCli=cli;
             voicePlanner=new Planner(cli);
             voicePlanner.Warm();
@@ -309,7 +309,7 @@ partial class Brisa : Form {
                 bar.UpdateState(true,true,"Automático");
                 Notice("");
                 status.Text="Ouvindo • F9 desliga";
-                result.Text="Ouvindo pelo Realtime. Diga “cancelar” para parar a tarefa ou pressione F9 para desligar.";
+                result.Text="Estou ouvindo. Diga “cancelar” para parar a tarefa ou pressione F9 para desligar.";
             },(text,final)=>{
                 if(ready && !token.IsCancellationRequested) Heard(text,final);
             },send=>{ media=send; UpdateAudio(); },output=>say=output,token,text=>{
@@ -391,7 +391,7 @@ partial class Brisa : Form {
                 await Task.Delay(900,token);
             }
         } catch(OperationCanceledException) { throw; }
-        catch(Exception) { if(!token.IsCancellationRequested) result.Text="Falha ao enviar a resposta ao Realtime."; }
+        catch(Exception) { if(!token.IsCancellationRequested) result.Text="Não consegui falar a resposta. Você pode lê-la na barra."; }
         finally { spoken=null; }
     }
     async void Account() {
@@ -405,10 +405,10 @@ partial class Brisa : Form {
             var cli=await Task.Run(()=>new Codex());
             result.Text="Conclua o login no navegador. Se ele não abrir, use codex login no PowerShell.";
             await cli.Login(session.Token);
-            result.Text="Login concluído. Confira o estado dos componentes acima.";
+            result.Text="Login concluído. Verificando sua conta…";
         } catch(InvalidDataException ex) { result.Text=ex.Message; }
         catch(OperationCanceledException) { result.Text="Tempo esgotado. Tente conectar novamente."; }
-        catch(Exception) { result.Text="Não foi possível abrir o Codex CLI. Confira a instalação no LEIA-ME."; }
+        catch(Exception) { result.Text="Não consegui abrir o Codex. Confira se ele está instalado."; }
         finally { session.Dispose(); session=null; busy=false; CheckSetup(); }
     }
     async void Run(string request) {

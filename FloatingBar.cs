@@ -105,10 +105,10 @@ sealed class FloatingBar : Form {
     internal void Connection(Setup phase) {
         bool ok=phase==Setup.Ready, wait=phase==Setup.Checking;
         state.Text=phase switch {
-            Setup.Ready=>"Codex conectado", Setup.Checking=>"Verificando…",
-            Setup.Missing=>"Codex ausente", Setup.WebView=>"Falta WebView2",
-            Setup.Microphone=>"Microfone", Setup.Broken=>"Verificar Codex",
-            Setup.BadPath=>"Caminho inválido", _=>"Login pendente"
+            Setup.Ready=>"Tudo pronto", Setup.Checking=>"Verificando…",
+            Setup.Missing=>"Instalar Codex", Setup.WebView=>"Preparar voz",
+            Setup.Microphone=>"Microfone", Setup.Broken=>"Verificar conta",
+            Setup.BadPath=>"Ajustar Codex", _=>"Entrar na conta"
         };
         state.ForeColor=ok?mint:wait?Color.White:Color.FromArgb(255,208,143);
         toggle.Enabled=!wait;

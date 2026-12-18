@@ -13,7 +13,8 @@ enum Setup { Checking, Missing, BadPath, Login, Key, Broken, Browser, WebView, R
 sealed class ConnectionCard : Panel {
     readonly Label title=new(),detail=new(),mark=new();
     readonly Label[] tests=[new(),new(),new()];
-    readonly LinkLabel refresh=new();
+    readonly LinkLabel refresh=new(),more=new();
+    bool expanded;
     readonly Font headline,small,icon;
     readonly Color ink=Color.FromArgb(24,36,69);
     internal event Action RefreshRequested;
@@ -32,22 +33,34 @@ sealed class ConnectionCard : Panel {
         refresh.LinkBehavior=LinkBehavior.HoverUnderline;
         refresh.TextAlign=ContentAlignment.MiddleRight;
         refresh.LinkClicked+=delegate { RefreshRequested?.Invoke(); };
-        Controls.AddRange([mark,title,detail,refresh]);
+        more.Font=small;
+        more.LinkColor=Color.FromArgb(72,87,119);
+        more.LinkBehavior=LinkBehavior.HoverUnderline;
+        more.TextAlign=ContentAlignment.MiddleLeft;
+        more.LinkClicked+=delegate { ShowDetails(!expanded); };
+        Controls.AddRange([mark,title,detail,refresh,more]);
         foreach(var label in tests) {
             label.Font=small;
             label.TextAlign=ContentAlignment.MiddleCenter;
             Controls.Add(label);
         }
     }
+    internal void ShowDetails(bool show) {
+        expanded=show;
+        more.Text=show?"Voltar":"Ver detalhes";
+        detail.Visible=!show;
+        foreach(var label in tests) label.Visible=show;
+    }
     protected override void OnSizeChanged(EventArgs e) {
         base.OnSizeChanged(e);
         if(Width<1 || Height<1 || title==null) return;
         float u=Width/512f;
         void Place(Control c,int x,int y,int w,int h)=>c.SetBounds((int)(x*u),(int)(y*u),(int)(w*u),(int)(h*u));
-        Place(mark,16,13,34,34); Place(title,60,14,299,30);
-        Place(refresh,360,13,134,32);
+        Place(mark,16,13,34,34); Place(title,60,14,430,30);
+        Place(refresh,340,104,154,34);
+        Place(more,18,104,170,34);
         Place(detail,18,53,478,48);
-        for(int i=0;i<3;i++) Place(tests[i],16+i*162,109,156,32);
+        for(int i=0;i<3;i++) Place(tests[i],16+i*162,58,156,36);
         var r=new Rectangle(0,0,Width,Height);
         using var path=new GraphicsPath();
         path.AddRoundedRectangle(r,new SizeF(14*u,14*u));
@@ -60,18 +73,18 @@ sealed class ConnectionCard : Panel {
         mark.BackColor=ok?Color.FromArgb(223,248,238):wait?Color.Lavender:Color.FromArgb(255,240,212);
         mark.Text=ok?"\uE73E":wait?"\uE895":"\uE7BA";
         (title.Text,detail.Text)=phase switch {
-            Setup.Missing=>("Codex não encontrado","Instale o Codex para Windows ou abra o aplicativo se já estiver instalado. Depois clique em Verificar de novo."),
-            Setup.BadPath=>("Caminho inválido","A variável BRISA_CODEX_EXE deve apontar para o arquivo codex.exe. Corrija ou remova a variável e reinicie o Brisa."),
-            Setup.Broken=>("Codex sem resposta","Não foi possível consultar o login. Atualize o Codex, abra o aplicativo e tente outra vez."),
-            Setup.Login=>("Entre com o ChatGPT","O Codex está instalado. Conecte sua conta pelo navegador e volte ao Brisa. Você não precisa de chave de API."),
-            Setup.Key=>("Troque o tipo de login","O Codex está usando uma chave de API. Conecte sua conta do ChatGPT para usar o Brisa."),
-            Setup.Expired=>("Reconecte o ChatGPT","O serviço recusou a sessão do Codex. Entre novamente pelo navegador."),
-            Setup.WebView=>("Falta o WebView2","A voz precisa do Microsoft Edge WebView2 Runtime. Instale a versão Evergreen e verifique de novo."),
-            Setup.Microphone=>("Verifique o microfone","Confira o dispositivo de entrada e permita o acesso ao microfone para aplicativos da área de trabalho."),
-            Setup.Browser=>("Aguardando o navegador","Conclua o login com o ChatGPT na página do Codex. O Brisa verificará a conexão automaticamente."),
-            Setup.Ready=>("ChatGPT conectado",active?"Sessão do Codex em uso. Pressione F9 para encerrar.":"O Codex reconheceu seu login. Ao iniciar, o Brisa conecta a voz e ativa o microfone."),
-            _=>("Verificando conexão…","Procurando o Codex, a sessão do ChatGPT e os componentes de voz.")
+            Setup.Missing=>("Instale o Codex","O Brisa usa o Codex para se conectar ao ChatGPT. Se já instalou, abra o Codex e clique em Verificar de novo."),
+            Setup.BadPath=>("Não encontrei o Codex","O endereço salvo para abrir o Codex não funciona. Veja como corrigir nas instruções abaixo."),
+            Setup.Broken=>("Não consegui verificar sua conta","Abra o Codex e tente novamente. Se o problema continuar, atualize o aplicativo."),
+            Setup.Login or Setup.Key=>("Entre com o ChatGPT","Clique em Entrar com o ChatGPT e siga as instruções no navegador. Depois, volte ao Brisa."),
+            Setup.Expired=>("Entre novamente","Não consegui confirmar sua conta do ChatGPT. Entre de novo pelo navegador para continuar."),
+            Setup.WebView=>("Falta preparar a voz","Para usar a voz, instale o componente da Microsoft indicado em Ver detalhes."),
+            Setup.Microphone=>("Verifique o microfone","Confira se o microfone está conectado e permita que os aplicativos do Windows usem o microfone."),
+            Setup.Browser=>("Aguardando você entrar","Termine de entrar no ChatGPT pelo navegador. O Brisa vai verificar a conexão automaticamente."),
+            Setup.Ready=>("ChatGPT conectado",active?"Pressione F9 para parar a conversa e desligar o microfone.":"Clique em Iniciar para ligar o microfone e fazer seu pedido."),
+            _=>("Só um instante…","Estamos verificando se está tudo pronto para conversar.")
         };
+        ShowDetails(false);
         refresh.Enabled=!wait && !active;
         void Badge(int i,string caption,bool? state) {
             var label=tests[i];
@@ -113,10 +126,10 @@ partial class Brisa {
         reconnect.Visible=phase==Setup.Ready && !active;
         toggle.Enabled=active || phase!=Setup.Checking;
         toggle.Text=active?"Parar • F9":phase switch {
-            Setup.Ready=>"Iniciar", Setup.Missing=>"Obter Codex para Windows",
-            Setup.Login or Setup.Key or Setup.Expired=>"Conectar com o ChatGPT",
-            Setup.WebView=>"Instalar WebView2", Setup.Microphone=>"Abrir permissões do microfone",
-            Setup.Browser=>"Cancelar login", Setup.Checking=>"Verificando…",
+            Setup.Ready=>"Iniciar", Setup.Missing=>"Baixar Codex",
+            Setup.Login or Setup.Key or Setup.Expired=>"Entrar com o ChatGPT",
+            Setup.WebView=>"Abrir página da Microsoft", Setup.Microphone=>"Abrir permissões do microfone",
+            Setup.Browser=>"Cancelar", Setup.Checking=>"Verificando…",
             Setup.BadPath=>"Ver instruções", _=>"Tentar novamente"
         };
         if(!active) bar.Connection(value);

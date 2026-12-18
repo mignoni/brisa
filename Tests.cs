@@ -115,6 +115,14 @@ class Tests {
                         Assert((primary.Text=="Iniciar")==(app.phase==Setup.Ready));
                     }
                     Environment.SetEnvironmentVariable("BRISA_TEST_LOGIN",null);
+                    var card=app.Controls.OfType<ConnectionCard>().Single();
+                    var checks=card.Controls.OfType<System.Windows.Forms.Label>().Where(c=>c.Text.Contains("Codex CLI") || c.Text.Contains("WebView2") || c.Text.Contains("Login ChatGPT")).ToArray();
+                    Assert(checks.Length==3 && checks.All(c=>!c.Visible));
+                    card.ShowDetails(true);
+                    Assert(checks.All(c=>c.Visible));
+                    card.ShowDetails(false);
+                    Assert(checks.All(c=>!c.Visible));
+                    Console.WriteLine("Optional connection details verified");
                     if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true" && Directory.Exists("dist/0.0.0")) {
                         foreach(var state in new[]{Setup.Missing,Setup.Login,Setup.Ready}) {
                             app.PreviewSetup(state);
