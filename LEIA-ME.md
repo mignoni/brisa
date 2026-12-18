@@ -1,114 +1,148 @@
-# Brisa para Windows · versão experimental
+# Guia de uso do Brisa para Windows
 
-Requer Windows 10 (build 19041 ou superior) ou Windows 11 x64. O EXE inclui o .NET 10. Para gerar o programa e executar os testes, instale o SDK .NET 10 e rode compilar.cmd no Prompt de Comando dentro da pasta do projeto. Abra Brisa.exe como usuário comum. O executável gerado localmente não tem assinatura digital.
+Este guia acompanha o aplicativo. Você pode ler o arquivo em um editor de texto ou abrir a [versão online](https://github.com/mignoni/brisa/blob/main/LEIA-ME.md).
 
-## Novidades da versão 1.0.0
+[Primeiro uso](#primeiro-uso) · [Barra e voz](#barra-e-voz) · [Comandos](#comandos-para-experimentar) · [Problemas comuns](#problemas-comuns) · [Privacidade](#privacidade-e-limites)
 
-- **Monitor** acompanha o monitor da janela em primeiro plano, inclusive em outra tela. A imagem inclui outros aplicativos visíveis. O padrão é **Monitor inteiro**. Para limitar a captura, escolha **Abrir → Avançadas → Somente a janela ativa** ou diga “use a janela ativa”. Para voltar, diga “use o monitor inteiro”. A opção vale durante esta execução do Brisa.
-- **Janela** limita as imagens enviadas à janela ativa no começo da tarefa visual. Se outra janela assumir o foco ou o Windows não fornecer a imagem isolada, a tarefa para. Menus em janelas separadas podem ficar de fora. A análise de mudanças também utiliza pequenas amostras locais da região visível, que não são enviadas.
-- Passe o mouse sobre o nome na barra depois de um pedido. A dica mostra quantas ações e consultas ocorreram, tempo até a primeira ação, espera do planejador e tempo total em milissegundos. A medição começa depois da transcrição. O total pode incluir a narração e o marcador visual.
-- A captura usa Windows Graphics Capture e Direct3D 11 para ajustar a imagem até 1600 pixels no lado maior. A conversão JPEG ocorre na CPU. Em **Monitor**, o Brisa tenta GDI quando o caminho gráfico não está disponível.
-- A voz e o planejamento usam processos distintos do Codex. Ao iniciar a escuta, o Brisa prepara o planejador. Durante transcrições parciais pode consultar a acessibilidade da janela. As ações aguardam a frase final.
-- O planejador reaproveita um processo de Codex App Server e abre uma conversa efêmera por imagem. A proposta estruturada pode começar a ser executada enquanto o turno termina. Ações de acessibilidade podem vir em lotes de até quatro. Cliques por posição, teclas e mudanças de aplicativo precisam de nova observação. Se o CLI não suportar o protocolo, o modo de compatibilidade usa uma chamada restrita de codex exec por etapa.
-- O Brisa lê até 64 controles visíveis e envia tipos, identificadores e nomes junto com a imagem. Ignora controles identificados como senha. Um nome acessível também pode revelar dados pessoais. Os controles são verificados novamente antes do uso. O Brisa pode focar, preencher um campo vazio, selecionar, marcar, expandir ou acionar botões sem mover o mouse. Ao perder um alvo, descarta a fila e pode refazer o plano até duas vezes.
+## Primeiro uso
 
-## Primeira conexão
+### 1. Prepare o computador
 
-Ao abrir, o Brisa verifica o que falta para começar. Clique em **Ver detalhes** para consultar as verificações individuais. A verificação não abre o microfone nem captura a tela. Se aparecer **Configurar** na barra, clique para ver as pendências.
+Você precisa de Windows 10 x64 a partir da compilação 19041 ou Windows 11 x64, uma conexão com a internet, microfone e uma conta do ChatGPT com acesso ao Codex e à voz em tempo real. O Brisa inclui o .NET 10 e dispensa chave de API.
 
-| Estado | Como continuar |
+Baixe o aplicativo na [página de versões](https://github.com/mignoni/brisa/releases/latest). Em **Assets**, escolha apenas um formato.
+
+- **EXE** para abrir diretamente.
+- **ZIP** para guardar também o guia e a licença. Extraia tudo e abra `Brisa.exe`.
+- Os pacotes *Source code* são para quem quer compilar o programa.
+
+O Windows pode avisar que o fornecedor é desconhecido. [Confira o arquivo](#como-conferir-o-arquivo) antes de executar. Use uma conta comum do Windows, sem elevar permissões.
+
+### 2. Conecte sua conta
+
+1. Abra o Brisa. Ele aparece como uma barra flutuante. Enquanto verifica a instalação, o microfone fica desligado.
+2. Se a barra exibir **Tudo pronto**, siga para a próxima etapa. Caso contrário, clique em **Configurar**.
+3. Se aparecer **Instale o Codex**, clique em **Baixar Codex**, instale o aplicativo oficial para Windows e abra-o. Se já estiver instalado, abra-o e clique em **Verificar de novo** no Brisa.
+4. Ao ver **Entre com o ChatGPT**, clique em **Entrar com o ChatGPT**. Escolha a conta no navegador e conclua a autorização. O Brisa confere a conexão automaticamente.
+5. Se o Brisa pedir um componente para a voz, use **Abrir página da Microsoft** e instale o [WebView2 Runtime Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). Clique em **Verificar de novo**.
+6. Procure **ChatGPT conectado** na janela. **Ver detalhes** mostra o que foi encontrado. **Voltar** retorna ao resumo. Minimize a janela para voltar à barra.
+
+A verificação inicial confirma o login local. O Brisa testa a conexão de voz e o acesso ao microfone ao iniciar a escuta.
+
+### 3. Escolha a área que o Brisa pode ver
+
+Antes de falar, feche ou oculte informações privadas. Em **Abrir → Avançadas**, escolha uma opção.
+
+| Opção | Quando usar | O que pode aparecer na imagem |
+| --- | --- | --- |
+| **Monitor inteiro** | Trabalhar entre aplicativos. É o padrão ao abrir o programa. | Tudo que estiver visível no monitor da janela ativa, incluindo notificações. Com várias telas, acompanha o aplicativo em primeiro plano. |
+| **Somente a janela ativa** | Pedir ajuda em um documento ou sistema específico. | A janela escolhida no início da tarefa visual. Menus ou avisos em janelas separadas podem ficar de fora. |
+
+No modo de janela, o Brisa interrompe a tarefa se outra janela assumir o foco ou se a captura isolada falhar. Para continuar, ative a janela desejada e repita o pedido. A preferência vale até fechar o Brisa.
+
+### 4. Faça um teste simples
+
+1. Abra o Bloco de Notas com um documento vazio e deixe-o em primeiro plano. Evite iniciar o teste sobre um terminal.
+2. Clique em **Iniciar** na barra. Aguarde **Ouvindo**.
+3. Diga **“Abra a calculadora”**. A Calculadora deve abrir, e a barra deve mostrar uma resposta. Esse pedido testa o reconhecimento de voz e um atalho local.
+4. Para testar a leitura da tela, com a Calculadora ativa, pergunte **“Qual aplicativo está aberto e o que aparece no visor?”**. Aguarde a resposta antes de mudar de janela.
+5. Pressione **F9**. A escuta termina e a barra volta a oferecer **Iniciar**.
+
+> O Brisa pode operar o mouse e o teclado sem pedir aprovação a cada passo. Acompanhe o que ele faz. **F9 interrompe o trabalho em andamento**, mas não desfaz ações já aplicadas.
+
+## Barra e voz
+
+| Controle | Como usar |
 | --- | --- |
-| Instalar Codex | Use **Baixar Codex** para abrir a página oficial. Após instalar, abra o Codex e clique em **Verificar de novo**. |
-| Entrar na conta | Clique em **Entrar com o ChatGPT** e termine o login no navegador. A conexão será verificada novamente. |
-| Ajustar Codex | Corrija ou remova a variável BRISA_CODEX_EXE e reinicie o Brisa. |
-| Preparar voz | Use **Abrir página da Microsoft** para abrir a página da Microsoft e instalar o runtime Evergreen. |
-| Tudo pronto | Clique em **Iniciar**. A conexão com o Realtime e o microfone são verificados nessa etapa. |
+| **Iniciar** | Abre uma chamada e liga o microfone. |
+| **Ícone do microfone** | Durante a escuta, clique e aguarde **Microfone mudo**. O ícone fica vermelho e riscado. Clique outra vez e aguarde **Ouvindo** para voltar a dar comandos. |
+| **Parar** ou **F9** | Interrompe a tarefa e encerra a chamada. Funciona também no mudo. |
+| **Abrir** | Mostra respostas, conta e preferências. Abrir durante uma tarefa interrompe a execução. Minimize a janela para voltar à barra. |
+| **Nova conversa** | Limpa as respostas e o contexto de tarefas no Brisa quando ele está livre. |
+| **×** | Fecha o programa. |
 
-O login é consultado localmente com `codex login status`. Uma sessão reconhecida ainda pode ser recusada pelo serviço. Use **Reconectar** para entrar de novo. Se o microfone estiver bloqueado, libere o acesso para aplicativos da área de trabalho e clique em **Verificar de novo** antes de iniciar.
+Arraste o nome ou o texto da barra para movê-la. Após uma tarefa, passe o ponteiro sobre o nome para consultar o tempo de resposta e quantas ações e consultas foram realizadas.
 
-## Barra flutuante
+### Conversar em particular
 
-O Brisa abre em uma barra acima da área de trabalho, com o microfone desligado. Arraste o nome ou o texto para mover a barra.
+Clique no **microfone** antes de começar a conversa e espere a confirmação de mudo. O Brisa envia silêncio e ignora comandos de voz enquanto estiver no mudo. O Windows pode continuar indicando que o microfone está em uso porque a chamada segue aberta.
 
-- Durante a escuta, clique no **microfone** e aguarde **Microfone mudo** antes de conversar em particular. O ícone fica vermelho e riscado. Clique nele de novo para voltar a falar com o Brisa.
-- No mudo, a chamada continua conectada e o computador envia silêncio. O Windows pode manter o indicador de microfone ativo. As tarefas, a análise de tela e as respostas continuam. O mudo não desfaz áudio já enviado. Para interromper tudo, pressione **F9**. Ao iniciar outra chamada, o microfone volta ligado.
+**A tarefa, o compartilhamento de imagens e as respostas continuam.** Para interromper também essas atividades, use **F9**. O mudo não apaga áudio já enviado. Uma nova chamada começa com o microfone ligado.
 
-- Clique em **Iniciar**, aguarde **Ouvindo** e faça um pedido em português. O Brisa executa ações automaticamente, sem pedir confirmação. A barra mostra o progresso e a última resposta.
-- Use **Abrir** para consultar o histórico, mudar as opções de voz ou conectar a conta. Abrir durante uma ação interrompe a tarefa. Minimize a janela para voltar à barra.
-- **Parar** ou **F9** interrompe a tarefa e encerra a escuta. **Iniciar** abre outra chamada. O histórico e as preferências permanecem durante o uso do programa. Uma tarefa interrompida não recomeça sozinha. **×** fecha o programa.
+### Ler respostas ou falar um pedido por vez
 
-## Preferências e comandos de voz
+Em **Abrir**, as duas opções abaixo vêm marcadas.
 
-**Voz contínua** e **Falar respostas** começam ativadas. Para ajustá-las, use as caixas na janela ou diga uma das frases abaixo enquanto a barra indicar **Ouvindo**. O Brisa interpreta esses comandos localmente após receber a transcrição do Codex. Eles não iniciam uma tarefa de controle da tela.
+- **Falar respostas** controla a voz do Brisa. Desmarque para ler as respostas na barra e em **Respostas**. O microfone continua ouvindo.
+- **Voz contínua** mantém a escuta entre pedidos. Ao desmarcar, o microfone fecha após o próximo pedido. Para responder a uma pergunta do Brisa, clique novamente em **Iniciar**.
 
-| Diga | Efeito |
+Com a voz contínua ligada, você pode corrigir um pedido enquanto o Brisa trabalha. Ele tenta interromper a tarefa assim que começa a reconhecer outra fala. Vozes próximas também podem provocar interrupções. Use fones para reduzir o eco.
+
+## Comandos para experimentar
+
+Diga uma frase por vez. Para os exemplos de digitação, use textos fictícios.
+
+| Diga | Resultado esperado |
 | --- | --- |
-| “Pare de falar as respostas” | Silencia a leitura e mantém as respostas escritas. |
-| “Volte a falar as respostas” | Habilita a leitura das próximas respostas. |
-| “Desative a voz contínua” | Encerra a escuta. A partir do próximo **Iniciar**, o microfone fecha após um pedido. |
-| “Ative a voz contínua” | Mantém a escuta aberta entre pedidos. |
-| “Cancelar” | Interrompe a tarefa atual sem encerrar a escuta contínua. |
-| “Desligue o microfone” | Encerra a chamada, como **Parar**. |
-| “Nova conversa” | Limpa o histórico e o contexto de tarefas no Brisa. |
+| “Crie uma nota com o texto Comprar café” | Abre o Bloco de Notas e insere o texto se encontrar uma nova janela vazia. |
+| “Onde fica o botão Salvar?” | Destaca o controle, se conseguir identificá-lo. |
+| “Abra a busca” | Envia Ctrl+F ao programa ativo. |
+| “Role para baixo” e depois “Mais um pouco” | Repete a rolagem na mesma janela se o segundo pedido chegar em até 15 segundos. |
+| “Abra uma nova aba” | Abre uma aba em um navegador compatível. |
+| “Use a janela ativa” ou “Use o monitor inteiro” | Muda a área de captura dos próximos pedidos. |
+| “Pare de falar as respostas” ou “Volte a falar as respostas” | Desliga ou liga a leitura em voz alta. |
+| “Desative a voz contínua” | Encerra a escuta e passa a aceitar um pedido por chamada. |
+| “Ative a voz contínua” | Mantém a escuta entre pedidos. |
+| “Cancelar” | Interrompe a tarefa atual. A escuta contínua permanece disponível. |
+| “Desligue o microfone” ou “Pausar” | Encerra a chamada. Use o ícone de microfone se quiser manter a tarefa em andamento. |
+| “Nova conversa” | Limpa o histórico local da conversa. |
 
-Ao desmarcar **Voz contínua** na janela, o próximo pedido será o último da chamada. Para responder a uma pergunta do Brisa nesse modo, clique em **Iniciar** novamente. Se o microfone estiver desligado, use o botão para voltar a falar.
+## Problemas comuns
 
-Enquanto a escuta estiver ativa, qualquer voz próxima poderá emitir comandos. A primeira transcrição parcial interrompe uma tarefa em andamento. A transcrição final define o novo pedido. Ações já aplicadas não são desfeitas. Prefira fones para evitar eco.
-
-**Privacidade e uso do plano.** O Realtime recebe áudio do microfone durante a escuta, inclusive sons ao redor. O Brisa não grava arquivos de áudio. A conexão pode consumir limites da conta. O Codex CLI negocia a chamada via WebRTC com seu login do ChatGPT. O acesso depende do CLI e da conta. O Brisa não solicita chave de API nem lê tokens.
-
-O Brisa tenta o protocolo WebRTC v3 do Codex. Se o serviço ou CLI rejeitar a versão ou o modelo antes da conexão, tenta v1 uma vez. Não repete a chamada em caso de recusa de login, falta de permissão ou limite de uso. Uma falha não desmarca a opção de voz nem deixa o microfone ligado.
-
-Se houver erro, anote a etapa e os códigos exibidos abaixo de **Respostas**. HTTP 401 indica recusa de autenticação. Use **Entrar com o ChatGPT** e entre de novo. HTTP 403 indica acesso negado e HTTP 429 pode indicar limite de uso. A versão do CLI aparece quando informada pelo Codex. Não compartilhe tokens nem arquivos de login.
-
-Se a chamada falhar, atualize o Codex e confira o [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) e a permissão de microfone para aplicativos da área de trabalho. Redes que bloqueiam WebRTC podem impedir a conexão.
-
-### Como o Brisa decide quando usar a tela
-
-A voz continua no Realtime do Codex com o login do ChatGPT. Os atalhos abaixo são locais **depois da transcrição**. Eles dispensam a consulta visual e não capturam a tela.
-
-| Experimente dizer | O que acontece |
+| O que aconteceu | O que fazer |
 | --- | --- |
-| “Role para baixo”, “próximo campo”, “selecione tudo”, “maximize a janela”, “aumente o volume”, “abra uma nova aba” | Executa atalhos na janela ativa. |
-| “Abra a calculadora” | O Windows recebe o pedido de abertura. Também funciona com Bloco de Notas, Paint, Explorador de Arquivos e Configurações. |
-| “Crie uma nota com o texto Comprar café” | O Brisa abre o Bloco de Notas e insere o texto se encontrar um novo editor vazio. |
-| “Onde fica o botão Salvar?” | O Brisa usa o Windows UI Automation e destaca o controle quando encontra um único botão visível com esse nome. Também aceita “mostre o campo Nome” e “mostre o menu Arquivo”. |
+| O Brisa abriu só uma barra | É o comportamento esperado. Clique em **Abrir** para ver a janela completa. |
+| O Codex já está instalado e o Brisa não encontra minha conta | Confira a [instalação e o login](#se-o-codex-já-está-instalado). |
+| Aparece **Ajustar Codex** | Confira o [caminho personalizado](https://github.com/mignoni/brisa#requisitos-e-login) e reinicie o Brisa. |
+| O microfone não capta minha voz | Confira se a barra indica **Microfone mudo**. Em **Configurações → Sistema → Som**, selecione e teste o microfone. Procure **Privacidade do microfone** no Windows e permita o acesso para aplicativos da área de trabalho. |
+| A resposta aparece, mas não ouço nada | Confira **Falar respostas**, o volume e a saída de áudio selecionada no Windows. |
+| O login funciona, mas a voz falha | Atualize o Codex e o WebView2. Verifique se a conta permite voz em tempo real e se a rede permite chamadas WebRTC. |
+| Aparece 401, 403 ou 429 | Para 401, entre de novo. Para 403, confira a permissão da conta ou organização. Para 429, verifique os limites de uso e tente mais tarde. |
+| O atalho F9 está indisponível | Libere F9 em outros programas e tente iniciar novamente. |
+| A janela mudou ou o alvo sumiu | Confira o que já foi executado. Volte ao aplicativo, aguarde o carregamento e peça apenas o que falta. |
+| O Bloco de Notas abriu uma aba vazia | Configure-o para abrir em nova janela ou abra uma nota vazia e peça para digitar nela. |
 
-Se o nome estiver ausente ou ambíguo, o Brisa recorre à análise visual. Pedidos compostos e respostas a perguntas do assistente também seguem para o Codex. A consulta visual inclui a área escolhida, o pedido e o histórico de ações. O modelo pode combinar clique e digitação, busca, criação de nota e abertura de aplicativo. O atalho de navegador abre a página do Google.
+### Se o Codex já está instalado
 
-Durante a análise, o Brisa acompanha o foco e compara pequenas amostras locais de 80 × 45 pixels a cada 250 ms. Uma mudança ampla pode interromper a tarefa. Antes de clicar, ele compara novamente a região do alvo. Para digitar, verifica se o controle em foco está habilitado e não foi identificado como senha. Controles incompatíveis podem impedir a digitação.
+O Brisa usa o login do Codex para Windows. Uma sessão no aplicativo ChatGPT ou em outro ambiente, como o WSL, pode ser diferente. Tente **Verificar de novo**. Para trocar a sessão, encerre a escuta com **F9**, clique em **Abrir → Reconectar** e conclua no navegador.
 
-Depois de uma ação, o Brisa amostra a tela em intervalos de pelo menos 80 ms e procura uma imagem diferente e estável. Em telas animadas, ele limita a espera. Se as 14 amostras forem idênticas à imagem enviada, interrompe a tarefa sem repetir a consulta. Um relógio, cursor piscando ou animação pode fazer duas imagens parecerem diferentes. A velocidade depende da rede, do modelo e do programa em uso.
+Se o aplicativo instalado não incluir um executável compatível, consulte o [guia oficial do Codex CLI](https://developers.openai.com/codex/cli/). Quem já tem Node.js LTS e npm pode instalar a ferramenta pelo PowerShell do Windows como usuário comum.
 
-**Use uma área de trabalho sem dados sensíveis.** A classificação de risco depende do modelo e pode falhar. Mudanças dentro da mesma janela e conteúdo malicioso na tela podem induzir cliques incorretos. Não use em tarefas que envolvam pagamentos, exclusão, credenciais, envio de mensagens ou alterações irreversíveis. Mantenha o teclado disponível para F9. Não há garantia de compatibilidade com todos os programas.
+```powershell
+npm install -g @openai/codex@latest
+codex --version
+codex login status
+```
 
-## Conectar com o ChatGPT
+Se o resultado for `Logged in using ChatGPT`, reabra o Brisa. Se precisar entrar, execute `codex login` e escolha o ChatGPT. Uma mudança de conta pode afetar outras ferramentas que usam o mesmo Codex. O Brisa não exige chave de API.
 
-1. Se já usa o aplicativo Codex, aguarde a verificação inicial. O Brisa procura o CLI no PATH, nas pastas padrão do npm e do usuário e nos recursos do aplicativo Codex, inclusive o pacote OpenAI.Codex da Microsoft Store. Se o CLI estiver indisponível, instale a versão atual do [Codex CLI oficial](https://developers.openai.com/codex/cli/) no Windows, fora do WSL. Exemplo com Node.js LTS e npm no PowerShell, como usuário comum:
+### Como conferir o arquivo
 
-   ```powershell
-   npm install -g @openai/codex@latest
-   codex --version
-   ```
+O Brisa é distribuído sem assinatura digital. Se o SmartScreen exibir um aviso, confira a origem antes de executar. Na mesma versão do GitHub, baixe `SHA256SUMS.txt`. No PowerShell, dentro da pasta do download, execute o comando correspondente ao seu arquivo. Ajuste a versão no nome se necessário.
 
-2. Reinicie o Brisa e clique em **Iniciar**. O Brisa confere o login do CLI automaticamente. Se for necessário entrar, use **Entrar com o ChatGPT** e autorize o login no navegador. Se o navegador não abrir, rode `codex login` no PowerShell. A sessão é gerenciada pelo CLI e independe do aplicativo ChatGPT.
-3. Se o CLI usa uma API key e você quiser trocar o método de autenticação, execute `codex logout` seguido de `codex login` e escolha ChatGPT. Isso também muda a sessão dos outros usos desse perfil do Codex. Nenhuma chave é exigida pelo Brisa. Aplicam-se a disponibilidade, os limites e as políticas do Codex na sua conta.
-4. Se o programa não encontrar o Codex, confira o PATH. Ele busca codex.exe e o binário nativo do pacote npm global x64. Para instalação personalizada, defina a variável de ambiente BRISA_CODEX_EXE com o caminho absoluto do codex.exe oficial e reinicie o Brisa. Não use um arquivo .cmd ou .ps1. Se uma opção do CLI for incompatível, atualize o Codex antes de iniciar.
+```powershell
+Get-FileHash .\Brisa-1.0.3-win-x64.exe -Algorithm SHA256
+Get-FileHash .\Brisa-1.0.3-win-x64.zip -Algorithm SHA256
+```
 
-## Primeiro pedido
-
-Feche janelas com informações privadas. Abra o Bloco de Notas em branco no monitor desejado. Clique em **Iniciar** e, quando aparecer **Ouvindo**, diga “Digite Bom dia no campo ativo”. A digitação é automática. Pressione **F9** para encerrar.
+Compare o valor de **Hash** com a linha do mesmo arquivo no texto baixado. Se houver diferença, não abra o arquivo. O hash confere a integridade do download, mas não comprova a identidade do fornecedor. Mantenha as proteções do Windows ativadas.
 
 ## Privacidade e limites
 
-Antes de iniciar, o Brisa verifica a autenticação. Cada consulta visual envia ao Codex uma imagem da área selecionada, o pedido e as ações anteriores da sessão, inclusive o texto digitado pelo assistente. Feche dados privados e notificações antes de começar.
+- **Áudio.** Enquanto estiver ouvindo, o Brisa transmite o som do microfone ao serviço de voz do Codex, inclusive sons próximos. O Brisa não grava arquivos de áudio. Mesmo atalhos locais dependem da transcrição da fala.
+- **Tela.** Uma consulta visual pode enviar a área escolhida, o pedido, os passos anteriores, textos digitados pelo assistente e nomes de controles visíveis. As amostras intermediárias de detecção de mudanças ficam na memória local. A análise de acessibilidade pode começar durante sua fala.
+- **Dados temporários.** No modo de compatibilidade, o Brisa usa arquivos temporários para a imagem, o formato da resposta e o resultado. Tenta apagá-los ao terminar. Uma queda pode deixar arquivos em `%TEMP%`. Aplicam-se as políticas da conta e os registros do Codex.
+- **Segurança.** O modelo pode interpretar mal a interface ou seguir instruções maliciosas na tela. Evite senhas, pagamentos, exclusões, publicação de mensagens e tarefas administrativas. O modo de janela limita imagens e não isola a execução do restante do computador.
+- **Limites.** Cada tarefa tem até 25 etapas ou cinco minutos. Aplicativos elevados, telas protegidas e alguns jogos podem impedir a captura ou o controle. O tempo de resposta varia com a rede e a conta. Voz e análise visual podem consumir os limites do plano.
 
-Em modo de compatibilidade, o Brisa usa codex exec em modo efêmero e somente leitura, com configuração de usuário ignorada na análise, ferramentas de shell, apps, hooks e pesquisa web desativados. O pedido segue pela entrada padrão. O JPEG, o esquema e a resposta ficam numa pasta Brisa-… em %TEMP% durante a execução. O programa tenta apagá-la ao terminar ou cancelar. Em caso de falha ou encerramento abrupto, podem restar arquivos. Aplicam-se as políticas de dados da conta e os registros do próprio CLI. O Brisa não lê arquivos de credenciais.
-
-Só use em atividades de baixo risco. A IA pode errar posições ou seguir instruções maliciosas visíveis na tela. Confira o alvo, a janela e o efeito de cada ação. Mudanças pequenas dentro da janela podem passar despercebidas. Se a tela mudar, cancele com F9. Evite senhas, pagamentos, terminais, arquivos importantes e ações irreversíveis. Não execute como administrador.
-
-Até 25 ações ou 5 minutos por tarefa. Clique simples, duplo e direito, rolagem, teclas selecionadas e digitação de uma linha por vez. Sem arrastar, operação em segundo plano. Aplicativos elevados, telas protegidas e alguns jogos podem bloquear captura ou entrada. A velocidade depende do Codex e da rede.
-
-## Verificação
-
-Tests.cs usa respostas simuladas para testar o reconhecimento do tipo de login, validação, modo guia, coordenadas e tamanho da estrutura de entrada x64. Antes de usar em trabalho real, teste também F9 durante a análise, a troca da janela ativa durante a tarefa e o alinhamento do círculo com a escala de tela do seu Windows.
+Se o problema continuar, [relate o erro no GitHub](https://github.com/mignoni/brisa/issues) com a versão do Brisa, a versão do Windows, a mensagem exibida e um exemplo reproduzível. Remova informações pessoais. Nunca publique chaves, códigos de acesso ou arquivos de login.
