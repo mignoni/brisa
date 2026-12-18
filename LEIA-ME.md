@@ -144,8 +144,8 @@ Se o resultado for `Logged in using ChatGPT`, reabra o Brisa. Se precisar entrar
 O Brisa é distribuído sem assinatura digital. Se o SmartScreen exibir um aviso, confira a origem antes de executar. Na mesma versão do GitHub, baixe `SHA256SUMS.txt`. No PowerShell, dentro da pasta do download, execute o comando correspondente ao seu arquivo. Ajuste a versão no nome se necessário.
 
 ```powershell
-Get-FileHash .\Brisa-1.0.3-win-x64.exe -Algorithm SHA256
-Get-FileHash .\Brisa-1.0.3-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Brisa-1.0.4-win-x64.exe -Algorithm SHA256
+Get-FileHash .\Brisa-1.0.4-win-x64.zip -Algorithm SHA256
 ```
 
 Compare o valor de **Hash** com a linha do mesmo arquivo no texto baixado. Se houver diferença, não abra o arquivo. O hash confere a integridade do download, mas não comprova a identidade do fornecedor. Mantenha as proteções do Windows ativadas.

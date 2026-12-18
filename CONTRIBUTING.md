@@ -63,7 +63,7 @@ A cada consulta visual, o Brisa pode enviar nomes de até 64 controles. Durante 
 
 ## Empacotar e publicar
 
-Para conferir o pacote local, execute `.\build.ps1 -Version 1.0.3` no PowerShell. Substitua o número pela versão desejada. O script verifica a versão gravada no EXE e gera o executável avulso, o ZIP e `SHA256SUMS.txt` em `dist\1.0.3\`. O ZIP inclui o EXE, README, guia de uso e licença.
+Para conferir o pacote local, execute `.\build.ps1 -Version 1.0.4` no PowerShell. Substitua o número pela versão desejada. O script verifica a versão gravada no EXE e gera o executável avulso, o ZIP e `SHA256SUMS.txt` em `dist\1.0.4\`. O ZIP inclui o EXE, README, guia de uso e licença.
 
 O [workflow Windows x64](.github/workflows/windows.yml) compila, testa e verifica hashes e a igualdade dos dois executáveis. Pushes em `main`, pull requests para essa branch e execuções manuais sem tag geram artefatos de teste por 14 dias. Builds sem tag usam `0.0.0`. As prévias da interface em `dist/0.0.0` usam estados simulados da conta.
 

@@ -7,7 +7,7 @@
 
 O Brisa é um assistente de voz em português para Windows. Peça para abrir um aplicativo, localizar um botão ou explicar o que aparece na tela. Ele usa sua conta do ChatGPT pelo Codex, sem chave de API. É um projeto experimental independente da OpenAI.
 
-**[Baixar o EXE 1.0.3 para Windows x64](https://github.com/mignoni/brisa/releases/download/v1.0.3/Brisa-1.0.3-win-x64.exe)** · [ZIP com guias](https://github.com/mignoni/brisa/releases/download/v1.0.3/Brisa-1.0.3-win-x64.zip) · [Última versão](https://github.com/mignoni/brisa/releases/latest)
+**[Baixar o EXE 1.0.4 para Windows x64](https://github.com/mignoni/brisa/releases/download/v1.0.4/Brisa-1.0.4-win-x64.exe)** · [ZIP com guias](https://github.com/mignoni/brisa/releases/download/v1.0.4/Brisa-1.0.4-win-x64.zip) · [Última versão](https://github.com/mignoni/brisa/releases/latest)
 
 [Guia de uso](LEIA-ME.md) · [Problemas comuns](LEIA-ME.md#problemas-comuns) · [Privacidade](LEIA-ME.md#privacidade-e-limites) · [Desenvolvimento](https://github.com/mignoni/brisa/blob/main/CONTRIBUTING.md)
 
@@ -16,12 +16,14 @@ O Brisa é um assistente de voz em português para Windows. Peça para abrir um 
 > **F9 interrompe a tarefa e desliga a escuta.** O Brisa pode clicar e digitar automaticamente. Feche documentos privados e notificações antes de começar. Por padrão, uma consulta visual inclui o monitor inteiro da janela ativa.
 
 1. **Abra o Brisa.** Execute o EXE como usuário comum. Se escolheu o ZIP, extraia os arquivos e abra `Brisa.exe`. A barra aparece com o microfone desligado.
-2. **Confira a barra.** Se aparecer **Tudo pronto**, prossiga. Se aparecer **Configurar**, clique e siga as [instruções de conexão](#requisitos-e-login).
+2. **Confira a barra.** Se aparecer **Tudo pronto**, prossiga. Se aparecer uma engrenagem, clique nela e siga as [instruções de conexão](#requisitos-e-login).
 3. **Escolha o que compartilhar.** Para limitar as imagens a uma janela, use **Abrir → Avançadas → Somente a janela ativa**. Minimize a janela do Brisa para voltar à barra.
 4. **Faça o primeiro pedido.** Deixe uma janela comum em primeiro plano, clique em **Iniciar** e aguarde **Ouvindo**. Diga **“Abra a calculadora”**. A Calculadora do Windows deve abrir. A resposta aparece na barra.
 5. **Encerre o teste.** Pressione **F9** ou clique em **Parar**. Para sair do aplicativo, clique em **×**.
 
 ## Ícones da barra
+
+![Barra flutuante do Brisa em escuta](https://raw.githubusercontent.com/mignoni/brisa/main/docs/imagens/barra.png)
 
 Passe o mouse sobre um ícone para ver sua função. O texto ao lado do logo indica o estado da conexão.
 
@@ -65,7 +67,7 @@ O Brisa reconhece instalações compatíveis do aplicativo Codex, inclusive da M
 <details>
 <summary>Ver as três telas de configuração</summary>
 
-Imagens da versão 1.0.3 geradas em testes do Windows com contas simuladas.
+Imagens da versão 1.0.4 geradas em testes do Windows com contas simuladas.
 
 **1. Instalar o Codex**
 
