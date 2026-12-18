@@ -80,5 +80,5 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == v0.* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Brisa $GITHUB_REF_NAME · Windows x64" --generate-notes \
-            --notes "Baixe o ZIP para obter o aplicativo, configuração e guias. O EXE avulso requer .NET Framework 4.8. Binários sem assinatura digital. Consulte o README antes de usar." \
+            --notes "Baixe o ZIP para obter o aplicativo e os guias. O EXE inclui o .NET 10 para Windows x64. Binários sem assinatura digital. Consulte o README antes de usar." \
             "${flags[@]}" *.exe *.zip SHA256SUMS.txt

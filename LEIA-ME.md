@@ -1,6 +1,16 @@
 # Brisa para Windows · versão experimental
 
-Requer Windows 10 ou 11 x64 com .NET Framework 4.8. Para gerar o programa e executar os testes, rode compilar.cmd no Prompt de Comando dentro da pasta do projeto. Abra Brisa.exe como usuário comum. O executável gerado localmente não tem assinatura digital.
+Requer Windows 10 (build 19041 ou superior) ou Windows 11 x64. O EXE inclui o .NET 10. Para gerar o programa e executar os testes, instale o SDK .NET 10 e rode compilar.cmd no Prompt de Comando dentro da pasta do projeto. Abra Brisa.exe como usuário comum. O executável gerado localmente não tem assinatura digital.
+
+## Novidades da versão 1.0.0
+
+- **Monitor** acompanha o monitor da janela em primeiro plano, inclusive em outra tela. A imagem inclui outros aplicativos visíveis. Clique em **Monitor** para alternar para **Janela** ou diga “use a janela ativa”. Para voltar, diga “use o monitor inteiro”. A opção vale durante esta execução do Brisa.
+- **Janela** limita as imagens enviadas à janela ativa no começo da tarefa visual. Se outra janela assumir o foco ou o Windows não fornecer a imagem isolada, a tarefa para. Menus em janelas separadas podem ficar de fora. A análise de mudanças também utiliza pequenas amostras locais da região visível, que não são enviadas.
+- Passe o mouse sobre o nome na barra depois de um pedido. A dica mostra quantas ações e consultas ocorreram, tempo até a primeira ação, espera do planejador e tempo total em milissegundos. A medição começa depois da transcrição. O total pode incluir a narração e o marcador visual.
+- A captura usa Windows Graphics Capture e Direct3D 11 para ajustar a imagem até 1600 pixels no lado maior. A conversão JPEG ocorre na CPU. Em **Monitor**, o Brisa tenta GDI quando o caminho gráfico não está disponível.
+- A voz e o planejamento usam processos distintos do Codex. Ao iniciar a escuta, o Brisa prepara o planejador. Durante transcrições parciais pode consultar a acessibilidade da janela. As ações aguardam a frase final.
+- O planejador reaproveita um processo de Codex App Server e abre uma conversa efêmera por imagem. A proposta estruturada pode começar a ser executada enquanto o turno termina. Ações de acessibilidade podem vir em lotes de até quatro. Cliques por posição, teclas e mudanças de aplicativo precisam de nova observação. Se o CLI não suportar o protocolo, o modo de compatibilidade usa uma chamada restrita de codex exec por etapa.
+- O Brisa lê até 64 controles visíveis e envia tipos, identificadores e nomes junto com a imagem. Ignora controles identificados como senha. Um nome acessível também pode revelar dados pessoais. Os controles são verificados novamente antes do uso. O Brisa pode focar, preencher um campo vazio, selecionar, marcar, expandir ou acionar botões sem mover o mouse. Ao perder um alvo, descarta a fila e pode refazer o plano até duas vezes.
 
 ## Barra flutuante
 
@@ -42,11 +52,12 @@ A voz continua no Realtime do Codex com o login do ChatGPT. Os atalhos abaixo s�
 
 | Experimente dizer | O que acontece |
 | --- | --- |
+| “Role para baixo”, “próximo campo”, “selecione tudo”, “maximize a janela”, “aumente o volume”, “abra uma nova aba” | Executa atalhos na janela ativa. |
 | “Abra a calculadora” | O Windows recebe o pedido de abertura. Também funciona com Bloco de Notas, Paint, Explorador de Arquivos e Configurações. |
 | “Crie uma nota com o texto Comprar café” | O Brisa abre o Bloco de Notas e insere o texto se encontrar um novo editor vazio. |
 | “Onde fica o botão Salvar?” | O Brisa usa o Windows UI Automation e destaca o controle quando encontra um único botão visível com esse nome. Também aceita “mostre o campo Nome” e “mostre o menu Arquivo”. |
 
-Se o nome estiver ausente ou ambíguo, o Brisa recorre à análise visual. Pedidos compostos e respostas a perguntas do assistente também seguem para o Codex. A consulta visual inclui o monitor principal inteiro, o pedido e o histórico de ações. O modelo pode combinar clique e digitação, busca, criação de nota e abertura de aplicativo. O atalho de navegador abre a página do Google.
+Se o nome estiver ausente ou ambíguo, o Brisa recorre à análise visual. Pedidos compostos e respostas a perguntas do assistente também seguem para o Codex. A consulta visual inclui a área escolhida, o pedido e o histórico de ações. O modelo pode combinar clique e digitação, busca, criação de nota e abertura de aplicativo. O atalho de navegador abre a página do Google.
 
 Durante a análise, o Brisa acompanha o foco e compara pequenas amostras locais de 80 × 45 pixels a cada 250 ms. Uma mudança ampla pode interromper a tarefa. Antes de clicar, ele compara novamente a região do alvo. Para digitar, verifica se o controle em foco está habilitado e não foi identificado como senha. Controles incompatíveis podem impedir a digitação.
 
@@ -69,13 +80,13 @@ Depois de uma ação, o Brisa amostra a tela em intervalos de pelo menos 80 ms e
 
 ## Primeiro pedido
 
-Feche janelas com informações privadas. Abra o Bloco de Notas em branco no monitor principal. Clique em **Iniciar** e, quando aparecer **Ouvindo**, diga “Digite Bom dia no campo ativo”. A digitação é automática. Pressione **F9** para encerrar.
+Feche janelas com informações privadas. Abra o Bloco de Notas em branco no monitor desejado. Clique em **Iniciar** e, quando aparecer **Ouvindo**, diga “Digite Bom dia no campo ativo”. A digitação é automática. Pressione **F9** para encerrar.
 
 ## Privacidade e limites
 
-Antes de iniciar, o Brisa verifica a autenticação. Cada consulta visual envia ao Codex uma imagem de todo o monitor principal, o pedido e as ações anteriores da sessão, inclusive o texto digitado pelo assistente. Feche dados privados e notificações antes de começar.
+Antes de iniciar, o Brisa verifica a autenticação. Cada consulta visual envia ao Codex uma imagem da área selecionada, o pedido e as ações anteriores da sessão, inclusive o texto digitado pelo assistente. Feche dados privados e notificações antes de começar.
 
-Para a análise de tela, o Brisa usa codex exec em modo efêmero e somente leitura, com configuração de usuário ignorada na análise, ferramentas de shell, apps, hooks e pesquisa web desativados. O pedido segue pela entrada padrão. O JPEG, o esquema e a resposta ficam numa pasta Brisa-… em %TEMP% durante a execução. O programa tenta apagá-la ao terminar ou cancelar. Em caso de falha ou encerramento abrupto, podem restar arquivos. Aplicam-se as políticas de dados da conta e os registros do próprio CLI. O Brisa não lê arquivos de credenciais.
+Em modo de compatibilidade, o Brisa usa codex exec em modo efêmero e somente leitura, com configuração de usuário ignorada na análise, ferramentas de shell, apps, hooks e pesquisa web desativados. O pedido segue pela entrada padrão. O JPEG, o esquema e a resposta ficam numa pasta Brisa-… em %TEMP% durante a execução. O programa tenta apagá-la ao terminar ou cancelar. Em caso de falha ou encerramento abrupto, podem restar arquivos. Aplicam-se as políticas de dados da conta e os registros do próprio CLI. O Brisa não lê arquivos de credenciais.
 
 Só use em atividades de baixo risco. A IA pode errar posições ou seguir instruções maliciosas visíveis na tela. Confira o alvo, a janela e o efeito de cada ação. Mudanças pequenas dentro da janela podem passar despercebidas. Se a tela mudar, cancele com F9. Evite senhas, pagamentos, terminais, arquivos importantes e ações irreversíveis. Não execute como administrador.
 

@@ -78,6 +78,8 @@ sealed class Planner(Codex cli) : IDisposable {
     }
     public static Step[] Decode(JsonNode args) {
         if(args?["steps"] is not JsonArray {Count:>=1 and <=4} list) throw new InvalidDataException("Plano inválido.");
+        if(list.Any(x=>x?["safe"]?.GetValue<bool>()!=true))
+            return [new Step{action="done",value="",message="Pausa de segurança. Confira a tarefa manualmente."}];
         var steps=list.Select(x=>Automatic.Parse(x.ToJsonString())).ToArray();
         // Coordinates, keyboard shortcuts and app transitions always require a fresh observation.
         if(steps.Length>1 && (!steps.All(s=>ControlsMap.Actions.Contains(s.action)) || steps[..^1].Any(s=>s.action=="invoke")))
@@ -106,6 +108,7 @@ sealed class Planner(Codex cli) : IDisposable {
                 if(server==null) await Boot();
                 if(!compatibility) return await Turn(task,history,image,table,token);
             } catch(OperationCanceledException) { Close(); throw; }
+            catch(InvalidDataException) { Close(); throw; }
             catch(Exception) {
                 Close();
                 token.ThrowIfCancellationRequested();

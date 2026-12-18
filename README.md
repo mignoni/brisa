@@ -5,9 +5,19 @@
 
 [Baixar no GitHub Releases](https://github.com/mignoni/brisa/releases) · [Guia de uso](LEIA-ME.md) · [Compilações](https://github.com/mignoni/brisa/actions/workflows/windows.yml)
 
-O Brisa é um assistente experimental para Windows x64. Você fala um pedido em português. O Brisa usa comandos locais, a acessibilidade do Windows e, quando necessário, imagens do monitor principal analisadas pelo Codex CLI. Ele pode indicar um botão, explicar o próximo passo ou executar uma ação de mouse e teclado.
+O Brisa é um assistente experimental para Windows x64. Você fala um pedido em português. O Brisa usa comandos locais, a acessibilidade do Windows e, quando necessário, imagens da área selecionada analisadas pelo Codex CLI. Ele pode indicar um botão, explicar o próximo passo ou executar uma ação de mouse e teclado.
 
 O programa é independente e não é um produto oficial da OpenAI.
+
+## Novidades da versão 1.0.0
+
+- **Monitor** acompanha o monitor da janela em primeiro plano, inclusive em outra tela. A imagem inclui outros aplicativos visíveis. Clique em **Monitor** para alternar para **Janela** ou diga “use a janela ativa”. Para voltar, diga “use o monitor inteiro”. A opção vale durante esta execução do Brisa.
+- **Janela** limita as imagens enviadas à janela ativa no começo da tarefa visual. Se outra janela assumir o foco ou o Windows não fornecer a imagem isolada, a tarefa para. Menus em janelas separadas podem ficar de fora. A análise de mudanças também utiliza pequenas amostras locais da região visível, que não são enviadas.
+- Passe o mouse sobre o nome na barra depois de um pedido. A dica mostra quantas ações e consultas ocorreram, tempo até a primeira ação, espera do planejador e tempo total em milissegundos. A medição começa depois da transcrição. O total pode incluir a narração e o marcador visual.
+- A captura usa Windows Graphics Capture e Direct3D 11 para ajustar a imagem até 1600 pixels no lado maior. A conversão JPEG ocorre na CPU. Em **Monitor**, o Brisa tenta GDI quando o caminho gráfico não está disponível.
+- A voz e o planejamento usam processos distintos do Codex. Ao iniciar a escuta, o Brisa prepara o planejador. Durante transcrições parciais pode consultar a acessibilidade da janela. As ações aguardam a frase final.
+- O planejador reaproveita um processo de Codex App Server e abre uma conversa efêmera por imagem. A proposta estruturada pode começar a ser executada enquanto o turno termina. Ações de acessibilidade podem vir em lotes de até quatro. Cliques por posição, teclas e mudanças de aplicativo precisam de nova observação. Se o CLI não suportar o protocolo, o modo de compatibilidade usa uma chamada restrita de codex exec por etapa.
+- O Brisa lê até 64 controles visíveis e envia tipos, identificadores e nomes junto com a imagem. Ignora controles identificados como senha. Um nome acessível também pode revelar dados pessoais. Os controles são verificados novamente antes do uso. O Brisa pode focar, preencher um campo vazio, selecionar, marcar, expandir ou acionar botões sem mover o mouse. Ao perder um alvo, descarta a fila e pode refazer o plano até duas vezes.
 
 ## Barra flutuante
 
@@ -49,11 +59,12 @@ A voz continua no Realtime do Codex com o login do ChatGPT. Os atalhos abaixo s�
 
 | Experimente dizer | O que acontece |
 | --- | --- |
+| “Role para baixo”, “próximo campo”, “selecione tudo”, “maximize a janela”, “aumente o volume”, “abra uma nova aba” | Executa atalhos na janela ativa. |
 | “Abra a calculadora” | O Windows recebe o pedido de abertura. Também funciona com Bloco de Notas, Paint, Explorador de Arquivos e Configurações. |
 | “Crie uma nota com o texto Comprar café” | O Brisa abre o Bloco de Notas e insere o texto se encontrar um novo editor vazio. |
 | “Onde fica o botão Salvar?” | O Brisa usa o Windows UI Automation e destaca o controle quando encontra um único botão visível com esse nome. Também aceita “mostre o campo Nome” e “mostre o menu Arquivo”. |
 
-Se o nome estiver ausente ou ambíguo, o Brisa recorre à análise visual. Pedidos compostos e respostas a perguntas do assistente também seguem para o Codex. A consulta visual inclui o monitor principal inteiro, o pedido e o histórico de ações. O modelo pode combinar clique e digitação, busca, criação de nota e abertura de aplicativo. O atalho de navegador abre a página do Google.
+Se o nome estiver ausente ou ambíguo, o Brisa recorre à análise visual. Pedidos compostos e respostas a perguntas do assistente também seguem para o Codex. A consulta visual inclui a área escolhida, o pedido e o histórico de ações. O modelo pode combinar clique e digitação, busca, criação de nota e abertura de aplicativo. O atalho de navegador abre a página do Google.
 
 Durante a análise, o Brisa acompanha o foco e compara pequenas amostras locais de 80 × 45 pixels a cada 250 ms. Uma mudança ampla pode interromper a tarefa. Antes de clicar, ele compara novamente a região do alvo. Para digitar, verifica se o controle em foco está habilitado e não foi identificado como senha. Controles incompatíveis podem impedir a digitação.
 
@@ -64,21 +75,21 @@ Depois de uma ação, o Brisa amostra a tela em intervalos de pelo menos 80 ms e
 ## Download e instalação
 
 1. Em [Releases](https://github.com/mignoni/brisa/releases), abra a versão desejada. As versões 0.x são experimentais e aparecem como *Pre-release*.
-2. Na seção **Assets**, baixe o arquivo `Brisa-X.Y.Z-win-x64.zip`. Ele inclui o executável, a configuração do .NET, os guias e a licença. Os links automáticos *Source code* contêm os fontes para compilação.
+2. Na seção **Assets**, baixe o arquivo `Brisa-X.Y.Z-win-x64.zip`. Ele inclui o executável, os guias e a licença. Os links automáticos *Source code* contêm os fontes para compilação.
 3. Extraia o ZIP em uma pasta sua. Abra `Brisa.exe` como usuário comum. Também há um EXE avulso com a versão no nome.
 4. Use **Abrir** para conferir as preferências de voz antes de clicar em **Iniciar**. O modo automático executa ações sem pedir confirmação.
 
 A partir da versão 0.6.2, os binários são publicados sem assinatura digital. Não é preciso instalar um certificado. Confira a origem do download e compare o SHA-256 com o valor correspondente em `SHA256SUMS.txt` da mesma release. Exemplo no PowerShell, dentro da pasta de downloads:
 
 ```powershell
-Get-FileHash .\Brisa-0.7.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Brisa-1.0.0-win-x64.zip -Algorithm SHA256
 ```
 
 O hash verifica a integridade do arquivo. Ele não identifica o autor do software. Não desative as proteções do Windows para executar o Brisa.
 
 ## Requisitos e login
 
-- Windows 10 ou 11 x64 com .NET Framework 4.8.
+- Windows 10 (build 19041 ou superior) ou Windows 11 x64. O EXE inclui o .NET 10.
 - Para recursos de IA, internet, [Codex CLI oficial](https://developers.openai.com/codex/cli/) instalado no Windows e uma conta do ChatGPT com acesso ao Codex. O uso está sujeito aos limites e políticas da conta.
 - Para voz, microfone, WebView2 Runtime atualizado e acesso ao Realtime pelo Codex.
 
@@ -99,15 +110,15 @@ Ao iniciar, o Brisa verifica o login do CLI automaticamente.
 
 ## Primeiro pedido
 
-Feche janelas com informações privadas. Abra o Bloco de Notas em branco no monitor principal. Clique em **Iniciar** e, quando aparecer **Ouvindo**, diga “Digite Bom dia no campo ativo”. A digitação é automática. Pressione **F9** para encerrar.
+Feche janelas com informações privadas. Abra o Bloco de Notas em branco no monitor desejado. Clique em **Iniciar** e, quando aparecer **Ouvindo**, diga “Digite Bom dia no campo ativo”. A digitação é automática. Pressione **F9** para encerrar.
 
 ## Dados, segurança e limites
 
-**Cada consulta visual envia o monitor principal inteiro**, inclusive o que aparece fora da janela ativa. As amostras intermediárias ficam na memória local. Com voz ativa, há transmissão contínua de áudio.
+**Cada consulta visual envia a área escolhida**, incluindo outros aplicativos no modo Monitor. As amostras intermediárias ficam na memória local. Com voz ativa, há transmissão contínua de áudio.
 
-O Brisa cria uma pasta temporária por consulta para o JPEG, o esquema JSON e a resposta. Tenta removê-la ao concluir ou cancelar. Um encerramento abrupto pode deixar arquivos em `%TEMP%`. O CLI é chamado em modo efêmero, com sandbox de leitura. Consulte o [guia de privacidade](LEIA-ME.md#privacidade-e-limites) e as políticas da sua conta.
+Em modo de compatibilidade, o Brisa cria uma pasta temporária por consulta para o JPEG, o esquema JSON e a resposta. Tenta removê-la ao concluir ou cancelar. Um encerramento abrupto pode deixar arquivos em `%TEMP%`. O CLI é chamado em modo efêmero, com sandbox de leitura. Consulte o [guia de privacidade](LEIA-ME.md#privacidade-e-limites) e as políticas da sua conta.
 
-O modelo pode interpretar mal a interface ou seguir instruções exibidas por terceiros. A checagem da janela ativa não detecta alterações dentro da mesma janela. Evite senhas, pagamentos, terminais, tarefas administrativas e exclusão de arquivos. O teste automatizado não cobre o login interativo, a precisão em todos os aplicativos ou os efeitos reais de mouse e teclado.
+O modelo pode interpretar mal a interface ou seguir instruções exibidas por terceiros. Mudanças pequenas podem passar despercebidas. Evite senhas, pagamentos, terminais, tarefas administrativas e exclusão de arquivos. O teste automatizado não cobre o login interativo, a precisão em todos os aplicativos ou os efeitos reais de mouse e teclado.
 
 ## Diagnóstico
 
@@ -117,11 +128,11 @@ O modelo pode interpretar mal a interface ou seguir instruções exibidas por te
 | Sessão recusada ou expirada | Use **Conectar**, conclua o login e clique em **Iniciar**. Se o CLI usa uma chave, consulte o [guia](LEIA-ME.md) antes de trocar a sessão. |
 | Opção de execução desconhecida | Atualize o Codex CLI e confira a versão com `codex --version`. |
 | F9 indisponível | Feche programas que registram os mesmos atalhos globais. |
-| Foco alterado ou entrada bloqueada | Ative a janela no monitor principal. Evite telas protegidas e aplicativos elevados. |
+| Foco alterado ou entrada bloqueada | Ative a janela no monitor desejado. Evite telas protegidas e aplicativos elevados. |
 
 ## Compilar e testar localmente
 
-Clone o projeto e, no PowerShell do Windows com .NET Framework 4.8, execute:
+Clone o projeto e, no PowerShell do Windows com o SDK .NET 10, execute:
 
 ```powershell
 git clone https://github.com/mignoni/brisa.git
@@ -130,10 +141,13 @@ cd brisa
 .\Brisa.exe
 ```
 
-A primeira compilação baixa o SDK Microsoft.Web.WebView2 1.0.2903.40 do NuGet e confere o SHA-256 antes da extração. O script usa o compilador C# do Framework e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 0.7.0`. Os arquivos ficam em `dist\0.7.0\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
+A primeira compilação restaura os pacotes pelo NuGet. O script publica o EXE autossuficiente para win-x64 e roda os testes de lógica sem credenciais. Para reproduzir o empacotamento de uma versão, execute `.\build.ps1 -Version 1.0.0`. Os arquivos ficam em `dist\1.0.0\`. A versão é gravada nas propriedades do EXE e no nome dos arquivos de distribuição.
 
 | Arquivo | Responsabilidade |
 | --- | --- |
+| [Planner.cs](Planner.cs) | Sessão de planejamento, propostas estruturadas e compatibilidade. |
+| [ControlsMap.cs](ControlsMap.cs) | Controle e verificação de elementos do Windows. |
+| [Capture.cs](Capture.cs) | Captura de janela e monitor com Direct3D. |
 | [App.cs](App.cs) | Interface, marcadores e cancelamento. |
 | [Brain.cs](Brain.cs) | Login, integração com Codex, esquema e validação das ações. |
 | [Voice.cs](Voice.cs) | Comandos de voz para preferências e controle da sessão. |
@@ -156,8 +170,8 @@ Após revisar o commit, confirmar a compilação e testar o aplicativo, um mante
 ```powershell
 git switch main
 git pull --ff-only
-git tag -a v0.7.0 -m "Brisa 0.7.0"
-git push origin v0.7.0
+git tag -a v1.0.0 -m "Brisa 1.0.0"
+git push origin v1.0.0
 ```
 
 O push de uma tag `vX.Y.Z` dispara a compilação no Windows. Se os testes e a verificação da versão passarem, um segundo job confere os hashes e compara o EXE com a cópia dentro do ZIP. Um terceiro job publica os arquivos verificados no GitHub Releases. Apenas o job de publicação recebe permissão de escrita. Tags `v0.*` geram pré-lançamentos. A partir de `v1.0.0`, as releases são estáveis. Para corrigir uma versão publicada, crie outra tag em vez de substituir os arquivos.

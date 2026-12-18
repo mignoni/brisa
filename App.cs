@@ -414,7 +414,7 @@ class Brisa : Form {
         long first=-1,planning=0;
         bool compat=false;
         bar.LockScope(true);
-        using var capture=new Capture{Single=bar.WindowOnly};
+        using var capture=new ScreenCapture{Single=bar.WindowOnly};
         try {
             var cli=voiceCli;
             if(cli==null) {
@@ -433,17 +433,23 @@ class Brisa : Form {
                 if(!compact) await Task.Delay(180,token);
                 var window=Desktop.GetForegroundWindow();
                 var original=window;
-                Rectangle Area()=>capture.Single?Capture.WindowRect(window):Screen.FromHandle(window).Bounds;
+                Rectangle Area()=>capture.Single?ScreenCapture.WindowRect(window):Screen.FromHandle(window).Bounds;
                 var bounds=Area();
                 Desktop.Check(window,bounds,token);
                 Automatic.Guard(window);
                 Step local=null;
                 if(independent) {
+                    if(Desktop.Local(request,window,bounds,token)) {
+                        first=elapsed.ElapsedMilliseconds;
+                        actions++;
+                        await Answer("Comando enviado.",token);
+                        return;
+                    }
                     local=Hybrid.Shortcut(request) ?? await Hybrid.Locate(request,window,bounds,token);
                     Desktop.Check(window,bounds,token);
                     if(local!=null && local.action!="point") {
                         if(local.action=="scroll") {
-                            var rect=Rectangle.Intersect(bounds,Capture.WindowRect(window));
+                            var rect=Rectangle.Intersect(bounds,ScreenCapture.WindowRect(window));
                             if(rect.IsEmpty) throw new InvalidDataException("Janela fora da tela.");
                             local.x=(int)((rect.Left+rect.Width/2-bounds.Left)*1000L/bounds.Width);
                             local.y=(int)((rect.Top+rect.Height/2-bounds.Top)*1000L/bounds.Height);

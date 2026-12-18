@@ -40,6 +40,29 @@ static class Desktop {
     static Input Mouse(uint flags,int delta=0) {
         return new Input { data=new Data {mouseFlags=flags,wheel=delta} };
     }
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd,int command);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out int pid);
+    internal static bool Local(string request,IntPtr window,Rectangle area,CancellationToken token) {
+        string words=request.Trim().TrimEnd('!','.').ToLowerInvariant();
+        Check(window,area,token);
+        switch(words) {
+            case "maximize a janela": case "maximize essa janela": return ShowWindowAsync(window,3);
+            case "minimize a janela": case "minimize essa janela": return ShowWindowAsync(window,6);
+            case "aumente o volume": Send(Key(175,false),Key(175,true)); return true;
+            case "diminua o volume": Send(Key(174,false),Key(174,true)); return true;
+            case "abra uma nova aba": case "volte à página anterior": case "avance uma página":
+                GetWindowThreadProcessId(window,out int pid);
+                using(var process=System.Diagnostics.Process.GetProcessById(pid)) {
+                    if(process.ProcessName.ToLowerInvariant() is not ("chrome" or "firefox" or "msedge" or "brave" or "opera"))
+                        return false;
+                    Check(window,area,token);
+                    if(words=="abra uma nova aba") Combo(17,84);
+                    else Combo(18,words.StartsWith("volte")?37:39);
+                    return true;
+                }
+        }
+        return false;
+    }
     static void Combo(int mod,int code) {
         Send(Key(mod,false),Key(code,false),Key(code,true),Key(mod,true));
     }
@@ -88,7 +111,7 @@ static class Desktop {
     public static void Check(IntPtr window,Rectangle bounds,CancellationToken token) {
         token.ThrowIfCancellationRequested();
         if(window==IntPtr.Zero || GetForegroundWindow()!=window ||
-            (Screen.FromHandle(window).Bounds!=bounds && Capture.WindowRect(window)!=bounds))
+            (Screen.FromHandle(window).Bounds!=bounds && ScreenCapture.WindowRect(window)!=bounds))
         {
 #if TESTS
             Console.WriteLine("Focus expected={0} actual={1} from={2}",window,GetForegroundWindow(),Environment.StackTrace);

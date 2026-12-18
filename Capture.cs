@@ -14,7 +14,7 @@ using Windows.Media;
 using WinRT;
 
 // The window mode never falls back to a monitor capture.
-sealed class Capture : IDisposable {
+sealed class ScreenCapture : IDisposable {
     [StructLayout(LayoutKind.Sequential)]
     struct Rect { public int Left,Top,Right,Bottom; }
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd,int attr,out Rect rect,int size);
