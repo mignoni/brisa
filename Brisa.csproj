@@ -6,7 +6,7 @@
     <OutputType>WinExe</OutputType>
     <StartupObject>Brisa</StartupObject>
     <AssemblyName>Brisa</AssemblyName>
-    <Version>1.0.4</Version>
+    <Version>1.0.5</Version>
     <ApplicationIcon>assets/brisa.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>

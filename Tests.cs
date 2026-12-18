@@ -94,6 +94,55 @@ class Tests {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out System.Drawing.Rectangle rect);
+    static void TestConcurrentLaunch() {
+        var folder=Directory.CreateTempSubdirectory("Brisa-");
+        var copy=Path.Combine(folder.FullName,"Brisa (2).exe");
+        try {
+            File.Copy(Path.GetFullPath("Brisa.exe"),copy);
+            using var a=System.Diagnostics.Process.Start(Path.GetFullPath("Brisa.exe"));
+            using var b=System.Diagnostics.Process.Start(copy);
+            try {
+                for(int i=0;i<300;i++) {
+                    var bar=FindWindow(null,"Brisa");
+                    GetWindowThreadProcessId(bar,out uint pid);
+                    if(a.HasExited!=b.HasExited && IsWindowVisible(bar)) {
+                        var original=a.HasExited?b:a;
+                        Assert(pid==original.Id && (a.HasExited? a:b).ExitCode==0);
+                        Assert(PostMessage(bar,0x10,0,0));
+                        Assert(original.WaitForExit(8000) && original.ExitCode==0);
+                        Console.WriteLine("Singleton verified across concurrent launches from different paths");
+                        return;
+                    }
+                    System.Threading.Thread.Sleep(50);
+                }
+                throw new Exception("Expected exactly one running Brisa");
+            } finally {
+                foreach(var child in new[]{a,b}) if(!child.HasExited) { child.Kill(); child.WaitForExit(); }
+            }
+        } finally { folder.Delete(true); }
+    }
+
+    static void TestLegacyLaunch() {
+        using var editor=new System.Windows.Forms.Form { Text=SingleInstance.EditorTitle };
+        var handle=editor.Handle;
+        using var child=System.Diagnostics.Process.Start(Path.GetFullPath("Brisa.exe"));
+        try {
+            for(int i=0;i<200;i++) {
+                System.Windows.Forms.Application.DoEvents();
+                var dialog=FindWindow("#32770","Brisa já está aberto");
+                GetWindowThreadProcessId(dialog,out uint pid);
+                if(pid==child.Id) {
+                    Assert(FindWindow(null,"Brisa")==IntPtr.Zero);
+                    Assert(PostMessage(dialog,0x10,0,0));
+                    Assert(child.WaitForExit(8000) && child.ExitCode==0);
+                    Console.WriteLine("Singleton verified with simulated legacy editor");
+                    return;
+                }
+                System.Threading.Thread.Sleep(50);
+            }
+            throw new Exception("Missing legacy version warning");
+        } finally { if(!child.HasExited) child.Kill(); }
+    }
     static void TestStartup() {
         using(var app=System.Diagnostics.Process.Start(Path.GetFullPath("Brisa.exe"))) {
             try {
@@ -427,7 +476,7 @@ class Tests {
         if(args.Length==1 && args[0]=="--notepad") { TestNotepad(); return; }
         if(args.Length>0 && args[0]=="login") { Console.WriteLine(Environment.GetEnvironmentVariable("BRISA_TEST_LOGIN")??"Logged in using ChatGPT"); return; }
         if(args.Length>0 && args[0]=="exec") { ModelFixture(); return; }
-        if(args.Length==1 && args[0]=="--auto") { TestStartup(); TestAuto(); return; }
+        if(args.Length==1 && args[0]=="--auto") { TestConcurrentLaunch(); TestStartup(); TestLegacyLaunch(); TestAuto(); return; }
         if(args.Length>0 && args[0]=="app-server") { if(args.Contains("plugins")) PlannerFixture(); else AudioServerFixture(); return; }
         if(args.Length==1 && args[0]=="--voice") {
             Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);

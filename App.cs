@@ -102,10 +102,13 @@ partial class Brisa : Form {
     Color blue=Color.FromArgb(59,66,188);
     // An auto-reset event retains a launch request even while the UI is starting.
     [STAThread] static void Main() {
-        using var identity=System.Security.Principal.WindowsIdentity.GetCurrent();
-        using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,
-            @"Local\Brisa.Mignoni.Launch."+identity.User.Value,out bool first);
-        if(!first) { signal.Set(); return; }
+        bool started=false;
+        try { SingleInstance.Run(signal=>{ started=true; RunDesktop(signal); }); }
+        catch(UnauthorizedAccessException) when(!started) {
+            MessageBox.Show("Verifique se o Brisa já está aberto com outras permissões e abra como usuário comum.","Brisa");
+        }
+    }
+    static void RunDesktop(EventWaitHandle signal) {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -166,7 +169,7 @@ partial class Brisa : Form {
         replies.ScrollToCaret();
     }
     public Brisa() {
-        Text="Brisa   •   Assistente para Windows";
+        Text=SingleInstance.EditorTitle;
         StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
         AutoScaleMode=AutoScaleMode.None;
