@@ -100,7 +100,12 @@ partial class Brisa : Form {
     bool busy;
     Color ink=Color.FromArgb(26,35,70);
     Color blue=Color.FromArgb(59,66,188);
+    // An auto-reset event retains a launch request even while the UI is starting.
     [STAThread] static void Main() {
+        using var identity=System.Security.Principal.WindowsIdentity.GetCurrent();
+        using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,
+            @"Local\Brisa.Mignoni.Launch."+identity.User.Value,out bool first);
+        if(!first) { signal.Set(); return; }
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -109,7 +114,21 @@ partial class Brisa : Form {
             // Create the hotkey/WebView2 host without showing the full editor.
             var handle=app.Handle;
             app.compact=true;
-            Application.Run(app.bar);
+            var launches=ThreadPool.RegisterWaitForSingleObject(signal,(_,_)=>{
+                try { app.BeginInvoke(new Action(app.Reveal)); }
+                catch(InvalidOperationException) { /* The app closed during dispatch. */ }
+            },null,Timeout.Infinite,false);
+            try { Application.Run(app.bar); }
+            finally { launches.Unregister(null); }
+        }
+    }
+    void Reveal() {
+        if(IsDisposed || Disposing || bar.IsDisposed) return;
+        if(compact) {
+            bar.Reveal();
+        } else {
+            if(WindowState==FormWindowState.Minimized) WindowState=FormWindowState.Normal;
+            Show(); BringToFront(); Activate();
         }
     }
     T Put<T>(T control,int x,int y,int width,int height,string text) where T:Control {
@@ -154,7 +173,11 @@ partial class Brisa : Form {
         Font=new Font("Segoe UI",15,GraphicsUnit.Pixel);
         BackColor=Color.FromArgb(247,249,255);
         ClientSize=new Size(566,586);
-        Put(new Label(),23,12,180,44,"Brisa").Font=new Font("Segoe UI",30,FontStyle.Bold,GraphicsUnit.Pixel);
+        Put(new Label(),72,12,160,44,"Brisa").Font=new Font("Segoe UI",30,FontStyle.Bold,GraphicsUnit.Pixel);
+        Icon=Brand.Icon;
+        var logo=new PictureBox {Image=Brand.Image,SizeMode=PictureBoxSizeMode.Zoom,AccessibleName="Brisa"};
+        logo.SetBounds(25,13,40,40);
+        Controls.Add(logo);
         HeaderLink("Nova conversa",262,142,delegate {
             if(busy) return;
             ClearConversation();

@@ -50,6 +50,19 @@ No modo de janela, o Brisa interrompe a tarefa se outra janela assumir o foco ou
 
 > O Brisa pode operar o mouse e o teclado sem pedir aprovação a cada passo. Acompanhe o que ele faz. **F9 interrompe o trabalho em andamento**, mas não desfaz ações já aplicadas.
 
+## Ícones da barra
+
+Passe o mouse sobre um ícone para ver sua função. O texto ao lado do logo indica o estado da conexão.
+
+| Ícone | Ação |
+| --- | --- |
+| Microfone | Silencia ou reativa sua voz durante a chamada. Quando está vermelho e riscado, a tarefa e as respostas continuam sem enviar sua voz. |
+| Triângulo ou quadrado | **Iniciar** a escuta ou **Parar** a chamada e a tarefa (F9). Se faltar uma configuração, aparece uma engrenagem para **Configurar**. |
+| Janela | **Abrir** as respostas e preferências. Minimize a janela para voltar à barra. |
+| × | Encerrar o Brisa. |
+
+O Brisa abre uma vez por usuário e sessão do Windows. Se perder a barra, abra o EXE novamente. A barra reaparece no monitor do ponteiro ou a janela de preferências volta à frente. Para atualizar, feche o Brisa pelo **×** antes de abrir a nova versão.
+
 ## Barra e voz
 
 | Controle | Como usar |

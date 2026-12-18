@@ -6,7 +6,8 @@
     <OutputType>WinExe</OutputType>
     <StartupObject>Brisa</StartupObject>
     <AssemblyName>Brisa</AssemblyName>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
+    <ApplicationIcon>assets/brisa.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -24,6 +25,8 @@
     <DefineConstants>$(DefineConstants);TESTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="assets/brisa.png" LogicalName="brisa.png" />
+    <EmbeddedResource Include="assets/brisa.ico" LogicalName="brisa.ico" />
     <Compile Remove="Version.g.cs" />
     <Compile Remove="Tests.cs" Condition="'$(Smoke)'!='true'" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />

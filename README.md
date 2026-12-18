@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/mignoni/brisa/main/assets/brisa.png" width="76" alt="Logo do Brisa">
+
 # Brisa para Windows
 
 [![Windows x64](https://github.com/mignoni/brisa/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/mignoni/brisa/actions/workflows/windows.yml)
@@ -18,6 +20,19 @@ O Brisa é um assistente de voz em português para Windows. Peça para abrir um 
 3. **Escolha o que compartilhar.** Para limitar as imagens a uma janela, use **Abrir → Avançadas → Somente a janela ativa**. Minimize a janela do Brisa para voltar à barra.
 4. **Faça o primeiro pedido.** Deixe uma janela comum em primeiro plano, clique em **Iniciar** e aguarde **Ouvindo**. Diga **“Abra a calculadora”**. A Calculadora do Windows deve abrir. A resposta aparece na barra.
 5. **Encerre o teste.** Pressione **F9** ou clique em **Parar**. Para sair do aplicativo, clique em **×**.
+
+## Ícones da barra
+
+Passe o mouse sobre um ícone para ver sua função. O texto ao lado do logo indica o estado da conexão.
+
+| Ícone | Ação |
+| --- | --- |
+| Microfone | Silencia ou reativa sua voz durante a chamada. Quando está vermelho e riscado, a tarefa e as respostas continuam sem enviar sua voz. |
+| Triângulo ou quadrado | **Iniciar** a escuta ou **Parar** a chamada e a tarefa (F9). Se faltar uma configuração, aparece uma engrenagem para **Configurar**. |
+| Janela | **Abrir** as respostas e preferências. Minimize a janela para voltar à barra. |
+| × | Encerrar o Brisa. |
+
+O Brisa abre uma vez por usuário e sessão do Windows. Se perder a barra, abra o EXE novamente. A barra reaparece no monitor do ponteiro ou a janela de preferências volta à frente. Para atualizar, feche o Brisa pelo **×** antes de abrir a nova versão.
 
 ## O que você quer silenciar?
 

@@ -3,6 +3,14 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
+static class Brand {
+    // Keep the streams alive for the lifetime of the shared GDI+ images.
+    static readonly System.IO.MemoryStream png=new(Embedded.Read("brisa.png"));
+    static readonly System.IO.MemoryStream ico=new(Embedded.Read("brisa.ico"));
+    internal static readonly Image Image=System.Drawing.Image.FromStream(png);
+    internal static readonly Icon Icon=new Icon(ico,32,32);
+}
+
 // Independent top-level window so hiding the editor doesn't hide the microphone.
 sealed class FloatingBar : Form {
     readonly Button toggle;
@@ -64,17 +72,71 @@ sealed class FloatingBar : Form {
         get { var p=base.CreateParams; p.ExStyle|=0x08000000|0x80; return p; }
     }
     int Px(int value) { return (int)Math.Round(scale*value); }
-    Button AddButton(string text,int x,int width,Action click) {
-        var b=new Button {Text=text,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,
+    enum Symbol { Mic, Play, Stop, Setup, Wait, Open, Exit }
+    void LabelButton(Button b,Symbol symbol,string action) {
+        b.Tag=symbol;
+        b.AccessibleName=action;
+        info.SetToolTip(b,action);
+        b.Invalidate();
+    }
+    Button AddButton(Symbol symbol,string action,int x,Action click) {
+        var b=new Button {FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,
             BackColor=Color.FromArgb(47,54,78),ForeColor=Color.White,TabStop=false};
-        b.SetBounds(Px(x),Px(10),Px(width),Px(34));
+        b.SetBounds(Px(x),Px(9),Px(36),Px(36));
+        using var outline=new GraphicsPath();
+        outline.AddRoundedRectangle(b.ClientRectangle,new Size(Px(11),Px(11)));
+        b.Region=new Region(outline);
         b.FlatAppearance.BorderSize=0;
+        if(symbol==Symbol.Exit) b.FlatAppearance.MouseOverBackColor=Color.FromArgb(154,52,75);
+        LabelButton(b,symbol,action);
+        b.Paint+=PaintSymbol;
         b.Click+=delegate { click(); };
         Controls.Add(b);
         return b;
     }
+    void PaintSymbol(object sender,PaintEventArgs e) {
+        var b=(Button)sender;
+        var symbol=(Symbol)b.Tag;
+        if(symbol==Symbol.Mic) { PaintMic(sender,e); return; }
+        var g=e.Graphics;
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        g.TranslateTransform(b.Width/2f,b.Height/2f);
+        g.ScaleTransform(scale,scale);
+        using var brush=new SolidBrush(b.Enabled?b.ForeColor:Color.FromArgb(80,76,93));
+        using var pen=new Pen(brush,1.9f) {StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
+        switch(symbol) {
+            case Symbol.Play:
+                g.FillPolygon(brush,new PointF[]{new(-5,-9),new(9,0),new(-5,9)});
+                break;
+            case Symbol.Stop:
+                g.FillRoundedRectangle(brush,new Rectangle(-7,-7,14,14),new Size(3,3));
+                break;
+            case Symbol.Setup:
+                g.DrawEllipse(pen,-3,-3,6,6);
+                g.DrawEllipse(pen,-7,-7,14,14);
+                for(int i=0;i<8;i++) { g.DrawLine(pen,0,-7,0,-9); g.RotateTransform(45); }
+                break;
+            case Symbol.Wait:
+                for(int i=-6;i<=6;i+=6) g.FillEllipse(brush,i-2,-2,4,4);
+                break;
+            case Symbol.Open:
+                g.DrawRoundedRectangle(pen,new Rectangle(-9,-8,18,16),new Size(3,3));
+                g.DrawLine(pen,-9,-3,9,-3);
+                g.DrawLine(pen,-3,-3,-3,8);
+                break;
+            case Symbol.Exit:
+                g.DrawLine(pen,-6,-6,6,6); g.DrawLine(pen,6,-6,-6,6);
+                break;
+        }
+    }
+    internal void Reveal() {
+        var area=Screen.FromPoint(Cursor.Position).WorkingArea;
+        Place(new Point(area.Left+(area.Width-Width)/2,area.Bottom-Height-Px(22)),area);
+        if(!Visible) Show();
+        BringToFront();
+    }
     internal FloatingBar(Action startStop,Action open,Action mute) {
-        Text="Brisa";
+        Text="Brisa"; Icon=Brand.Icon;
         FormBorderStyle=FormBorderStyle.None;
         StartPosition=FormStartPosition.Manual;
         ShowInTaskbar=false; TopMost=true; DoubleBuffered=true;
@@ -82,21 +144,19 @@ sealed class FloatingBar : Form {
         BackColor=Color.FromArgb(22,27,46);
         ForeColor=Color.White;
         var area=Screen.PrimaryScreen.WorkingArea;
-        using(var g=CreateGraphics()) scale=Math.Min(g.DpiX/96f,(area.Width-16)/524f);
+        using(var g=CreateGraphics()) scale=Math.Min(g.DpiX/96f,(area.Width-16)/412f);
         Font=new Font("Segoe UI",Px(14),GraphicsUnit.Pixel);
-        state.SetBounds(Px(48),0,Px(182),Px(54));
+        state.SetBounds(Px(55),0,Px(147),Px(54));
         state.TextAlign=ContentAlignment.MiddleLeft;
         state.Font=new Font(Font,FontStyle.Bold);
         state.AutoEllipsis=true; state.UseMnemonic=false;
         body.Visible=false; body.UseMnemonic=false; body.AutoEllipsis=true;
         body.ForeColor=Color.FromArgb(235,239,255);
         Controls.Add(state); Controls.Add(body);
-        microphone=AddButton("",235,42,mute);
-        microphone.Paint+=PaintMic;
-        toggle=AddButton("Iniciar",285,97,startStop);
-        AddButton("Abrir",390,76,open);
-        var exit=AddButton("×",474,36,Close);
-        exit.AccessibleName="Encerrar o Brisa";
+        microphone=AddButton(Symbol.Mic,"Microfone desligado",235,mute);
+        toggle=AddButton(Symbol.Play,"Iniciar",279,startStop);
+        AddButton(Symbol.Open,"Abrir",323,open);
+        var exit=AddButton(Symbol.Exit,"Encerrar o Brisa",367,Close);
         exit.BackColor=BackColor;
         foreach(Control c in new Control[]{this,state,body}) {
             c.Cursor=Cursors.SizeAll;
@@ -109,7 +169,7 @@ sealed class FloatingBar : Form {
                 Place(new Point(p.X-drag.X,p.Y-drag.Y),Screen.FromPoint(p).WorkingArea);
             };
         }
-        ClientSize=new Size(Px(524),Px(54));
+        ClientSize=new Size(Px(412),Px(54));
         Location=new Point(area.Left+(area.Width-Width)/2,area.Bottom-Height-Px(22));
         RoundEdges();
         UpdateState(false,false,"Automático");
@@ -137,7 +197,7 @@ sealed class FloatingBar : Form {
         };
         state.ForeColor=ok?mint:wait?Color.White:Color.FromArgb(255,208,143);
         toggle.Enabled=!wait;
-        toggle.Text=ok?"Iniciar":wait?"Aguarde":"Configurar";
+        LabelButton(toggle,ok?Symbol.Play:wait?Symbol.Wait:Symbol.Setup,ok?"Iniciar":wait?"Aguarde":"Configurar");
         toggle.BackColor=ok?mint:Color.FromArgb(255,215,159);
         toggle.ForeColor=BackColor;
     }
@@ -145,14 +205,14 @@ sealed class FloatingBar : Form {
         state.Text="Brisa  ·  "+(ended?"Executando":listening?"Ouvindo":active?"Conectando…":mode);
         state.ForeColor=listening && !ended?mint:Color.White;
         toggle.Enabled=true;
-        toggle.Text=active?"Parar  F9":"Iniciar";
+        LabelButton(toggle,active?Symbol.Stop:Symbol.Play,active?"Parar (F9)":"Iniciar");
         toggle.BackColor=active?Color.FromArgb(109,47,65):mint;
         toggle.ForeColor=active?Color.White:BackColor;
         MicState(listening && !ended,listening && !ended && muted);
     }
     internal void Meter(int value) {
         if(peak==value) return;
-        peak=value; Invalidate(new Rectangle(0,0,Px(48),Px(54)));
+        peak=value; Invalidate(new Rectangle(Px(199),0,Px(35),Px(54)));
     }
     internal string Message { get { return body.Text; } }
     internal void Display(string text) {
@@ -174,11 +234,13 @@ sealed class FloatingBar : Form {
     protected override void OnPaint(PaintEventArgs e) {
         base.OnPaint(e);
         e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var pen=new Pen(mint,Px(3))) {
+        e.Graphics.InterpolationMode=InterpolationMode.HighQualityBicubic;
+        e.Graphics.DrawImage(Brand.Image,new Rectangle(Px(10),Px(9),Px(36),Px(36)));
+        using(var pen=new Pen(muted?Color.FromArgb(255,175,185):mint,Px(3))) {
             pen.StartCap=pen.EndCap=LineCap.Round;
             for(int i=0;i<5;i++) {
                 int h=Px(2+(2-Math.Abs(2-i))*(2+peak/25));
-                int x=Px(16+i*5);
+                int x=Px(204+i*5);
                 e.Graphics.DrawLine(pen,x,Px(27)-h,x,Px(27)+h);
             }
         }

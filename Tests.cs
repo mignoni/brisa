@@ -92,6 +92,8 @@ class Tests {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]
     static extern IntPtr FindWindow(string cls,string title);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out System.Drawing.Rectangle rect);
     static void TestStartup() {
         using(var app=System.Diagnostics.Process.Start(Path.GetFullPath("Brisa.exe"))) {
             try {
@@ -101,7 +103,16 @@ class Tests {
                     GetWindowThreadProcessId(bar,out pid);
                     if(pid==app.Id && IsWindowVisible(bar)) {
                         Assert(FindWindow(null,"Brisa   •   Assistente para Windows")==IntPtr.Zero || !IsWindowVisible(FindWindow(null,"Brisa   •   Assistente para Windows")));
-                        Console.WriteLine("Floating startup verified");
+                        Assert(SetWindowPos(bar,IntPtr.Zero,20,20,0,0,0x15));
+                        using(var second=System.Diagnostics.Process.Start(Path.GetFullPath("Brisa.exe"))) {
+                            if(!second.WaitForExit(10000)) { second.Kill(); throw new Exception("Duplicate stayed open"); }
+                            Assert(second.ExitCode==0 && !app.HasExited);
+                            for(int i=0;i<60 && GetWindowRect(bar,out var pos) && pos.Y==20;i++)
+                                System.Threading.Thread.Sleep(50);
+                            Assert(GetWindowRect(bar,out var restored) && restored.Y!=20);
+                            Assert(FindWindow(null,"Brisa")==bar && IsWindowVisible(bar));
+                        }
+                        Console.WriteLine("Singleton verified: second launch revealed the original bar");
                         Assert(PostMessage(bar,0x10,0,0));
                         if(!app.WaitForExit(8000)) throw new Exception("Bar did not close");
                         Assert(app.ExitCode==0);
@@ -160,7 +171,19 @@ class Tests {
                         }
                     }
                     Assert(!app.WindowOnly && !app.bar.microphone.Enabled);
-                    Assert(!app.bar.Controls.OfType<System.Windows.Forms.Button>().Any(b=>b.Text is "Monitor" or "Janela"));
+                    var icons=app.bar.Controls.OfType<System.Windows.Forms.Button>().ToArray();
+                    Assert(icons.Length==4 && icons.All(b=>b.Text=="" && !String.IsNullOrWhiteSpace(b.AccessibleName)));
+                    Assert(icons.Any(b=>b.AccessibleName=="Iniciar"));
+                    app.bar.UpdateState(true,true,"Automático");
+                    Assert(icons.Any(b=>b.AccessibleName=="Parar (F9)"));
+                    if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true" && Directory.Exists("dist/0.0.0")) {
+                        using var toolbar=new System.Drawing.Bitmap(app.bar.Width,app.bar.Height);
+                        app.bar.DrawToBitmap(toolbar,app.bar.ClientRectangle);
+                        toolbar.Save("dist/0.0.0/Brisa-Bar.png",System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    app.bar.UpdateState(false,false,"Automático");
+                    app.bar.Connection(Setup.Ready);
+                    Console.WriteLine("Icon controls verified");
                     app.Heard("Use a janela ativa",true);
                     Assert(app.WindowOnly);
                     app.Heard("Use o monitor inteiro",true);
@@ -251,7 +274,7 @@ class Tests {
                     Assert(Desktop.GetForegroundWindow()==target.Handle);
                     app.ShowReply("Resposta falada na barra",true);
                     Assert(app.bar.Message=="Resposta falada na barra" && !app.Visible);
-                    app.bar.Controls.OfType<System.Windows.Forms.Button>().Single(b=>b.Text=="Abrir").PerformClick();
+                    app.bar.Controls.OfType<System.Windows.Forms.Button>().Single(b=>b.AccessibleName=="Abrir").PerformClick();
                     Assert(app.Visible && !app.bar.Visible && replies.Text.EndsWith("Resposta falada na barra"));
                     Console.WriteLine("Floating replies, focus, automatic mode and cancellation verified");
                 }
