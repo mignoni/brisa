@@ -173,7 +173,7 @@ class Codex {
             string report=await output+"\n"+await error;
             token.ThrowIfCancellationRequested();
             if(process.ExitCode!=0) {
-                if(args=="login status") return "";
+                if(args=="login status") return report;
                 if(AuthenticationFailed(report))
                     throw new InvalidDataException("O servidor recusou a sessão do Codex. Clique em Conectar para entrar novamente e depois em Iniciar.");
                 if(report.Contains("unexpected argument") || report.Contains("Unknown feature"))
@@ -198,6 +198,15 @@ class Codex {
             if(line.Trim().Equals("Logged in using ChatGPT",StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
+    internal static Setup LoginState(string report) {
+        if(ChatGPT(report)) return Setup.Ready;
+        if(report.Contains("Not logged in",StringComparison.OrdinalIgnoreCase)) return Setup.Login;
+        if(report.Contains("Logged in using an API key",StringComparison.OrdinalIgnoreCase) ||
+            report.Contains("Logged in using API key",StringComparison.OrdinalIgnoreCase)) return Setup.Key;
+        return Setup.Broken;
+    }
+    internal async Task<Setup> CheckLogin(CancellationToken token) =>
+        LoginState(await Run("login status",Path.GetTempPath(),null,token));
     public async Task Verify(CancellationToken token) {
         string status=await Run("login status",Path.GetTempPath(),null,token);
         if(!ChatGPT(status)) throw new InvalidDataException("Entre com o ChatGPT em “Conectar”. Se o Codex já usa uma chave, consulte o LEIA-ME.");

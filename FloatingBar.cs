@@ -102,9 +102,24 @@ sealed class FloatingBar : Form {
             Region=new Region(path);
         }
     }
+    internal void Connection(Setup phase) {
+        bool ok=phase==Setup.Ready, wait=phase==Setup.Checking;
+        state.Text=phase switch {
+            Setup.Ready=>"Codex conectado", Setup.Checking=>"Verificando…",
+            Setup.Missing=>"Codex ausente", Setup.WebView=>"Falta WebView2",
+            Setup.Microphone=>"Microfone", Setup.Broken=>"Verificar Codex",
+            Setup.BadPath=>"Caminho inválido", _=>"Login pendente"
+        };
+        state.ForeColor=ok?mint:wait?Color.White:Color.FromArgb(255,208,143);
+        toggle.Enabled=!wait;
+        toggle.Text=ok?"Iniciar":wait?"Aguarde":"Configurar";
+        toggle.BackColor=ok?mint:Color.FromArgb(255,215,159);
+        toggle.ForeColor=BackColor;
+    }
     internal void UpdateState(bool active,bool listening,string mode,bool ended=false) {
         state.Text="Brisa  ·  "+(ended?"Executando":listening?"Ouvindo":active?"Conectando…":mode);
         state.ForeColor=listening && !ended?mint:Color.White;
+        toggle.Enabled=true;
         toggle.Text=active?"Parar  F9":"Iniciar";
         toggle.BackColor=active?Color.FromArgb(109,47,65):mint;
         toggle.ForeColor=active?Color.White:BackColor;

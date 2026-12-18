@@ -102,6 +102,19 @@ class Tests {
             try {
                 using(var app=new Brisa()) {
                     app.Show();
+                    for(int n=0;n<150 && app.phase==Setup.Checking;n++) await Task.Delay(100);
+                    Console.WriteLine("Connection status "+app.phase);
+                    Assert(app.phase==Setup.Ready);
+                    var primary=app.Controls.OfType<System.Windows.Forms.Button>().Single();
+                    foreach(var check in new[]{("Not logged in",Setup.Login),("Logged in using an API key",Setup.Key),("Unknown",Setup.Broken),("Logged in using ChatGPT",Setup.Ready)}) {
+                        Environment.SetEnvironmentVariable("BRISA_TEST_LOGIN",check.Item1);
+                        app.CheckSetup();
+                        for(int n=0;n<150 && app.phase==Setup.Checking;n++) await Task.Delay(100);
+                        Console.WriteLine("Connection check "+app.phase+" / "+primary.Text);
+                        Assert(app.phase==check.Item2);
+                        Assert((primary.Text=="Iniciar")==(app.phase==Setup.Ready));
+                    }
+                    Environment.SetEnvironmentVariable("BRISA_TEST_LOGIN",null);
                     var options=app.Controls.OfType<System.Windows.Forms.CheckBox>();
                     var continuous=options.Single(x=>x.Text=="Voz contínua");
                     var speak=options.Single(x=>x.Text=="Falar respostas");
@@ -328,7 +341,7 @@ class Tests {
             Assert(Hybrid.Settle(()=>new byte[]{(byte)(++frames<3?1:2)},same,token).GetAwaiter().GetResult()[0]==2 && frames==4);
         }
         if(args.Length==1 && args[0]=="--notepad") { TestNotepad(); return; }
-        if(args.Length>0 && args[0]=="login") { Console.WriteLine("Logged in using ChatGPT"); return; }
+        if(args.Length>0 && args[0]=="login") { Console.WriteLine(Environment.GetEnvironmentVariable("BRISA_TEST_LOGIN")??"Logged in using ChatGPT"); return; }
         if(args.Length>0 && args[0]=="exec") { ModelFixture(); return; }
         if(args.Length==1 && args[0]=="--auto") { TestStartup(); TestAuto(); return; }
         if(args.Length>0 && args[0]=="app-server") { if(args.Contains("plugins")) PlannerFixture(); else AudioServerFixture(); return; }
@@ -379,6 +392,12 @@ class Tests {
         Assert(!Codex.OnTarget(new Step{action="point",x=500,y=500}));
         Assert(!Codex.OnTarget(new Step{action="click",x=750,y=250}));
         string reply=Brain.Json(step);
+        Assert(Codex.LoginState("Not logged in")==Setup.Login);
+        Assert(Codex.LoginState("Logged in using an API key - abc")==Setup.Key);
+        Assert(Codex.LoginState("unexpected error")==Setup.Broken);
+        Assert(Brisa.Diagnose(false,false,Setup.Broken,true)==Setup.Missing);
+        Assert(Brisa.Diagnose(false,true,Setup.Broken,true)==Setup.BadPath);
+        Assert(Brisa.Diagnose(true,false,Setup.Ready,false)==Setup.WebView);
         Assert(Codex.ChatGPT("warning\nLogged in using ChatGPT\r\n"));
         Assert(!Codex.ChatGPT("Logged in using an API key"));
         Assert(!Codex.ChatGPT("Not logged in"));

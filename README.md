@@ -19,6 +19,20 @@ O programa é independente e não é um produto oficial da OpenAI.
 - O planejador reaproveita um processo de Codex App Server e abre uma conversa efêmera por imagem. A proposta estruturada pode começar a ser executada enquanto o turno termina. Ações de acessibilidade podem vir em lotes de até quatro. Cliques por posição, teclas e mudanças de aplicativo precisam de nova observação. Se o CLI não suportar o protocolo, o modo de compatibilidade usa uma chamada restrita de codex exec por etapa.
 - O Brisa lê até 64 controles visíveis e envia tipos, identificadores e nomes junto com a imagem. Ignora controles identificados como senha. Um nome acessível também pode revelar dados pessoais. Os controles são verificados novamente antes do uso. O Brisa pode focar, preencher um campo vazio, selecionar, marcar, expandir ou acionar botões sem mover o mouse. Ao perder um alvo, descarta a fila e pode refazer o plano até duas vezes.
 
+## Primeira conexão
+
+Ao abrir, o Brisa verifica o Codex CLI, o tipo de login e o WebView2. A verificação não abre o microfone nem captura a tela. Se aparecer **Configurar** na barra, clique para ver as pendências.
+
+| Estado | Como continuar |
+| --- | --- |
+| Codex ausente | Use **Obter Codex para Windows** para abrir a página oficial. Após instalar, abra o Codex e clique em **Verificar de novo**. |
+| Login pendente ou chave de API | Clique em **Conectar com o ChatGPT** e termine o login no navegador. A conexão será verificada novamente. |
+| Caminho inválido | Corrija ou remova a variável BRISA_CODEX_EXE e reinicie o Brisa. |
+| Falta WebView2 | Use **Instalar WebView2** para abrir a página da Microsoft e instalar o runtime Evergreen. |
+| Codex conectado | Clique em **Iniciar**. A conexão com o Realtime e o microfone são verificados nessa etapa. |
+
+O login é consultado localmente com `codex login status`. Uma sessão reconhecida ainda pode ser recusada pelo serviço. Use **Reconectar** para entrar de novo. Se o microfone estiver bloqueado, libere o acesso para aplicativos da área de trabalho e clique em **Verificar de novo** antes de iniciar.
+
 ## Barra flutuante
 
 O Brisa abre em uma barra acima da área de trabalho, com o microfone desligado. Arraste o nome ou o texto para mover a barra.
@@ -49,7 +63,7 @@ Enquanto a escuta estiver ativa, qualquer voz próxima poderá emitir comandos. 
 
 O Brisa tenta o protocolo WebRTC v3 do Codex. Se o serviço ou CLI rejeitar a versão ou o modelo antes da conexão, tenta v1 uma vez. Não repete a chamada em caso de recusa de login, falta de permissão ou limite de uso. Uma falha não desmarca a opção de voz nem deixa o microfone ligado.
 
-Se houver erro, anote a etapa e os códigos exibidos abaixo de **Respostas**. HTTP 401 indica recusa de autenticação. Use **Conectar** e entre de novo. HTTP 403 indica acesso negado e HTTP 429 pode indicar limite de uso. A versão do CLI aparece quando informada pelo Codex. Não compartilhe tokens nem arquivos de login.
+Se houver erro, anote a etapa e os códigos exibidos abaixo de **Respostas**. HTTP 401 indica recusa de autenticação. Use **Conectar com o ChatGPT** e entre de novo. HTTP 403 indica acesso negado e HTTP 429 pode indicar limite de uso. A versão do CLI aparece quando informada pelo Codex. Não compartilhe tokens nem arquivos de login.
 
 Se a chamada falhar, atualize o Codex e confira o [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) e a permissão de microfone para aplicativos da área de trabalho. Redes que bloqueiam WebRTC podem impedir a conexão.
 
@@ -93,7 +107,7 @@ O hash verifica a integridade do arquivo. Ele não identifica o autor do softwar
 - Para recursos de IA, internet, [Codex CLI oficial](https://developers.openai.com/codex/cli/) instalado no Windows e uma conta do ChatGPT com acesso ao Codex. O uso está sujeito aos limites e políticas da conta.
 - Para voz, microfone, WebView2 Runtime atualizado e acesso ao Realtime pelo Codex.
 
-**Já usa o aplicativo Codex para Windows?** Clique primeiro em **Iniciar**. O Brisa procura o executável de linha de comando incluído em instalações compatíveis do Codex, inclusive da Microsoft Store. Se aparecer um pedido de login, use **Conectar**. A sessão do aplicativo pode ser diferente da disponível para o CLI.
+**Já usa o aplicativo Codex para Windows?** Aguarde a verificação inicial. O Brisa procura o executável de linha de comando incluído em instalações compatíveis do Codex, inclusive da Microsoft Store. Se aparecer um pedido de login, use **Conectar com o ChatGPT**. A sessão do aplicativo pode ser diferente da disponível para o CLI.
 
 Se o Brisa não encontrar um CLI compatível, instale-o separadamente. Com Node.js LTS e npm disponíveis no PowerShell:
 
@@ -104,7 +118,7 @@ codex login
 codex login status
 ```
 
-Escolha entrar com o ChatGPT. Se o CLI já usa essa conta, pule o login. Reinicie o Brisa após instalar o CLI. O botão **Conectar** também inicia o login pelo navegador. O Brisa usa a sessão do Codex CLI, separada do aplicativo ChatGPT Desktop. Não exige chave de API.
+Escolha entrar com o ChatGPT. Se o CLI já usa essa conta, pule o login. Reinicie o Brisa após instalar o CLI. O botão **Conectar com o ChatGPT** também inicia o login pelo navegador. O Brisa usa a sessão do Codex CLI, separada do aplicativo ChatGPT Desktop. Não exige chave de API.
 
 Ao iniciar, o Brisa verifica o login do CLI automaticamente.
 
@@ -125,7 +139,7 @@ O modelo pode interpretar mal a interface ou seguir instruções exibidas por te
 | Sintoma | O que verificar |
 | --- | --- |
 | Codex CLI não encontrado | Confira se o aplicativo inclui o CLI ou instale o CLI no Windows fora do WSL e reinicie o Brisa. Em instalações personalizadas, configure `BRISA_CODEX_EXE` com o caminho completo do binário oficial `codex.exe`. |
-| Sessão recusada ou expirada | Use **Conectar**, conclua o login e clique em **Iniciar**. Se o CLI usa uma chave, consulte o [guia](LEIA-ME.md) antes de trocar a sessão. |
+| Sessão recusada ou expirada | Use **Conectar com o ChatGPT**, conclua o login e clique em **Iniciar**. Se o CLI usa uma chave, consulte o [guia](LEIA-ME.md) antes de trocar a sessão. |
 | Opção de execução desconhecida | Atualize o Codex CLI e confira a versão com `codex --version`. |
 | F9 indisponível | Feche programas que registram os mesmos atalhos globais. |
 | Foco alterado ou entrada bloqueada | Ative a janela no monitor desejado. Evite telas protegidas e aplicativos elevados. |

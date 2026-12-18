@@ -64,7 +64,7 @@ class Hint : Form {
     }
 }
 
-class Brisa : Form {
+partial class Brisa : Form {
     TextBox result=new TextBox(), replies=new TextBox();
     string lastReply="";
     CheckBox speak=new CheckBox();
@@ -94,18 +94,19 @@ class Brisa : Form {
         Controls.Add(control); return control;
     }
     Button ActionButton(string text,int x,int width,EventHandler click,bool primary=false) {
-        var b=Put(new Button(),x,119,width,44,text);
+        var b=Put(new Button(),x,282,width,46,text);
         b.FlatStyle=FlatStyle.Flat; b.FlatAppearance.BorderSize=0;
         b.BackColor=primary?blue:Color.FromArgb(228,233,249);
         b.ForeColor=primary?Color.White:ink;
         b.Cursor=Cursors.Hand; b.Click+=click; return b;
     }
-    void HeaderLink(string title,int x,int width,EventHandler click) {
+    LinkLabel HeaderLink(string title,int x,int width,EventHandler click) {
         var link=Put(new LinkLabel(),x,19,width,32,title);
         link.TextAlign=ContentAlignment.MiddleRight;
         link.LinkColor=blue;
         link.LinkBehavior=LinkBehavior.HoverUnderline;
         link.Click+=click;
+        return link;
     }
     internal void ShowReply(string message,bool transcript=false) {
         if(IsDisposed || String.IsNullOrWhiteSpace(message)) return;
@@ -128,36 +129,44 @@ class Brisa : Form {
         AutoScaleMode=AutoScaleMode.None;
         Font=new Font("Segoe UI",15,GraphicsUnit.Pixel);
         BackColor=Color.FromArgb(247,249,255);
-        ClientSize=new Size(566,420);
+        ClientSize=new Size(566,586);
         Put(new Label(),23,12,180,44,"Brisa").Font=new Font("Segoe UI",30,FontStyle.Bold,GraphicsUnit.Pixel);
-        HeaderLink("Nova conversa",281,142,delegate {
+        HeaderLink("Nova conversa",262,142,delegate {
             if(busy) return;
             ClearConversation();
         });
-        HeaderLink("Conectar",432,107,delegate { Account(); });
-        Put(continuous,27,69,210,32,"Voz contínua").Checked=true;
-        Put(speak,279,69,240,32,"Falar respostas").Checked=true;
+        reconnect=HeaderLink("Reconectar",412,127,delegate { Account(); });
+        Put(continuous,27,238,210,32,"Voz contínua").Checked=true;
+        Put(speak,279,238,240,32,"Falar respostas").Checked=true;
         speak.CheckedChanged+=delegate { UpdateAudio(); };
         toggle=ActionButton("Iniciar",27,512,delegate { StartClicked(); },true);
-        Put(status,26,173,320,24,"Microfone desligado");
+        Put(status,26,341,320,24,"Microfone desligado");
         status.AutoEllipsis=true;
-        Put(level,361,179,178,10,"");
-        Put(new Label(),25,211,512,24,"Respostas").Font=new Font(Font,FontStyle.Bold);
+        Put(level,361,347,178,10,"");
+        Put(new Label(),25,379,512,24,"Respostas").Font=new Font(Font,FontStyle.Bold);
         replies.Multiline=true; replies.ReadOnly=true; replies.BackColor=Color.White;
         replies.ScrollBars=ScrollBars.Vertical; replies.AccessibleName="Respostas";
-        Put(replies,27,239,512,105,"");
+        Put(replies,27,407,512,105,"");
         result.Multiline=true; result.ReadOnly=true; result.ScrollBars=ScrollBars.Vertical;
         result.BorderStyle=BorderStyle.None; result.BackColor=BackColor;
         result.AccessibleName="Avisos";
-        Put(result,27,357,512,58,"Ações automáticas. O Codex recebe o áudio e a tela. F9 interrompe.");
+        Put(result,27,525,512,58,"Ações automáticas. O Codex recebe o áudio e a tela. F9 interrompe.");
         result.ForeColor=Color.FromArgb(70,82,111);
         float scale;
         using(var g=CreateGraphics()) scale=g.DpiX/96f;
-        scale=Math.Min(scale,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-55)/420f,(Screen.PrimaryScreen.WorkingArea.Width-24)/566f));
+        scale=Math.Min(scale,Math.Min((Screen.PrimaryScreen.WorkingArea.Height-55)/586f,(Screen.PrimaryScreen.WorkingArea.Width-24)/566f));
         Scale(new SizeF(scale,scale));
         Font=new Font("Segoe UI",15*scale,GraphicsUnit.Pixel);
         Controls[0].Font=new Font("Segoe UI",30*scale,FontStyle.Bold,GraphicsUnit.Pixel);
+        card=new ConnectionCard(scale);
+        card.SetBounds((int)(27*scale),(int)(65*scale),(int)(512*scale),(int)(157*scale));
+        Controls.Add(card);
+        card.RefreshRequested+=CheckSetup;
         bar=new FloatingBar(StartClicked,ExpandEditor);
+        PaintConnection(Setup.Checking);
+        bar.Shown+=delegate {if(phase==Setup.Checking) CheckSetup();};
+        Shown+=delegate {if(phase==Setup.Checking) CheckSetup();};
+        Disposed+=delegate { checking?.Cancel(); };
         bar.FormClosing+=delegate { compact=false; StopAll(); };
         Disposed+=delegate { bar.Dispose(); };
         FormClosing+=delegate { compact=false; StopAll(); };
@@ -205,6 +214,7 @@ class Brisa : Form {
         compact=true;
         Hide();
         bar.UpdateState(listening!=null,ready,"Automático",inputEnded);
+        if(listening==null) bar.Connection(phase);
         bar.Display(lastReply);
         bar.Opacity=1;
         bar.Show();
@@ -236,6 +246,7 @@ class Brisa : Form {
     }
     void StartClicked() {
         if(listening!=null) { StopAll(); return; }
+        if(phase!=Setup.Ready) { SetupAction(); return; }
         if(!busy && queued==null) Listen();
     }
     void UpdateAudio() {
@@ -273,7 +284,7 @@ class Brisa : Form {
         }
         var life=listening=new CancellationTokenSource();
         var token=life.Token;
-        toggle.Text="Parar • F9";
+        PaintConnection(Setup.Ready);
         inputEnded=false;
         if(!compact) CollapseToBar();
         bar.UpdateState(true,false,"Automático");
@@ -314,9 +325,14 @@ class Brisa : Form {
             voicePlanner?.Dispose(); voicePlanner=null; prepared=null;
             voiceCli=null; media=null; inputEnded=false; say=null; ready=false; listening=null; life.Dispose();
             if(!IsDisposed) {
-                level.Value=0; toggle.Text="Iniciar";
+                level.Value=0;
                 status.Text="Microfone desligado";
                 bar.UpdateState(false,false,"Automático");
+                bool expired=failure!=null && (failure.Contains("401") || failure.Contains("Entre com o ChatGPT") || failure.Contains("recusou a sessão"));
+                bool mic=failure?.StartsWith("Microfone indisponível")==true;
+                if(expired) loggedIn=false;
+                PaintConnection(expired?Setup.Expired:mic?Setup.Microphone:Setup.Ready);
+                if(failure!=null && !expired && !mic) CheckSetup();
                 Notice(failure??lastReply);
                 RestoreBar();
                 result.Text=failure??"Escuta encerrada. Clique em Iniciar para ouvir novamente.";
@@ -380,20 +396,20 @@ class Brisa : Form {
     }
     async void Account() {
         if(listening!=null) { result.Text="Desligue a voz com F9 antes de conectar."; return; }
-        if(busy) return;
+        if(busy || checking!=null) return;
         busy=true;
+        PaintConnection(Setup.Browser);
         session=new CancellationTokenSource(TimeSpan.FromMinutes(3));
         try {
             result.Text="Localizando o Codex…";
             var cli=await Task.Run(()=>new Codex());
             result.Text="Conclua o login no navegador. Se ele não abrir, use codex login no PowerShell.";
             await cli.Login(session.Token);
-            await cli.Verify(session.Token);
-            result.Text="ChatGPT conectado. Clique em Iniciar.";
+            result.Text="Login concluído. Conferindo os componentes…";
         } catch(InvalidDataException ex) { result.Text=ex.Message; }
         catch(OperationCanceledException) { result.Text="Tempo esgotado. Tente conectar novamente."; }
         catch(Exception) { result.Text="Não foi possível abrir o Codex CLI. Confira a instalação no LEIA-ME."; }
-        finally { session.Dispose(); session=null; busy=false; }
+        finally { session.Dispose(); session=null; busy=false; CheckSetup(); }
     }
     async void Run(string request) {
         if(busy || String.IsNullOrWhiteSpace(request)) return;
