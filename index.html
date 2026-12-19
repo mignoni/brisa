@@ -32,9 +32,9 @@
 <h2>O que você pode pedir?</h2>
 <div class="grid">
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="15" rx="3"/><path d="M2 8h20M7 5.5h.1M12 12l4 10 1-5 5-1z" fill="#edeaff"/></svg>
-<h3>Controle aplicativos</h3><p>Abra programas, navegue por menus e peça para clicar em um botão.</p><q>Abra o Bloco de Notas.</q></article>
-<article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
-<h3>Escreva falando</h3><p>Dite uma nota e mude o pedido enquanto o Brisa executa a tarefa.</p><q>Escreva uma lista de compras.</q></article>
+<h3>Controle aplicativos</h3><p>O Brisa tenta usar os controles da janela ou do navegador antes de enviar uma imagem.</p><q>Preencha o campo Nome com Ana.</q></article>
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM12 10v7m-3-3 3 3 3-3"/></svg>
+<h3>Organize Downloads</h3><p>Confira as contagens antes de dizer “Confirmar organização”. Arquivos com nomes repetidos são preservados.</p><q>Organize Downloads por tipo.</q></article>
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3m-8 0H5q-2 0-2-2v-3M2 12q10-13 20 0-10 13-20 0Z"/><circle cx="12" cy="12" r="2.6"/></svg>
 <h3>Entenda a tela</h3><p>Tire dúvidas sobre uma janela e escolha ouvir ou ler a resposta na barra.</p><q>O que significa esse aviso?</q></article>
 </div>
@@ -54,10 +54,31 @@
 <img loading="lazy" src="imagens/conectado.png" alt="Janela do Brisa com ChatGPT conectado, voz contínua e respostas faladas habilitadas" width="582" height="625">
 </section>
 </div>
+<section id="ferramentas">
+<div>
+<strong>Novidades da versão 1.1</strong>
+<h2>Das vendas ao gráfico, por voz</h2>
+<p>Abra a planilha de exemplo no Excel para Windows e diga o pedido do exemplo. O Codex escolhe as colunas e o Brisa soma as vendas no computador. O gráfico abre em outra pasta de trabalho para você revisar e salvar.</p>
+<a href="vendas.xlsx" download>Baixar planilha de exemplo (.xlsx)</a>
+</div>
+<figure>
+<blockquote>“Na planilha, crie um gráfico de colunas dos cinco produtos mais vendidos por quantidade.”</blockquote>
+<div class="sales" role="img" aria-label="Resultado esperado em unidades. Café 27, Chá 21, Água 19, Suco 14 e Leite 9.">
+<div style="--n:27">27<i></i>Café</div>
+<div style="--n:21">21<i></i>Chá</div>
+<div style="--n:19">19<i></i>Água</div>
+<div style="--n:14">14<i></i>Suco</div>
+<div style="--n:9">9<i></i>Leite</div>
+</div>
+<figcaption>Resultado esperado com os dados fictícios</figcaption>
+</figure>
+</section>
 <section id="duvidas">
 <h2>Dúvidas frequentes</h2>
 <details><summary>O que preciso para usar?</summary><p>Windows 10 x64 a partir da compilação 19041 ou Windows 11 x64, internet, microfone e uma conta com acesso ao Codex e à voz em tempo real. O Brisa tem código aberto. O uso de voz e imagens consome os limites da sua conta.</p></details>
-<details><summary>O que é compartilhado com o Codex?</summary><p>O Brisa envia áudio enquanto escuta e imagens da tela em consultas visuais. Por padrão, captura o monitor inteiro da janela ativa. Para limitar a captura, abra a janela do Brisa e escolha <b>Avançadas → Somente a janela ativa</b>. O assistente pode clicar e digitar automaticamente. Supervisione as ações e evite tarefas sensíveis.</p></details>
+<details><summary>O que é compartilhado com o Codex?</summary><p>O Brisa envia áudio enquanto escuta e imagens da tela em consultas visuais. Conforme o pedido, o Codex recebe contagens de arquivos, cabeçalhos de colunas ou nomes de controles. As respostas faladas podem incluir resultados da planilha. Por padrão, captura o monitor inteiro da janela ativa. Para limitar a captura, abra a janela do Brisa e escolha <b>Avançadas → Somente a janela ativa</b>. O assistente pode clicar e digitar automaticamente. Supervisione as ações e evite tarefas sensíveis.</p></details>
+<details><summary>Como posso testar sem mover arquivos?</summary><p>Diga “Quantos arquivos há em Downloads por tipo?”. O Brisa conta documentos, imagens, instaladores e compactados compatíveis na pasta principal. Para mover arquivos, peça para organizar e confirme por voz em até 60 segundos. F9 cancela sem desfazer o que já foi movido.</p></details>
+<details><summary>Preciso instalar o Excel?</summary><p>Somente para a integração experimental com planilhas. Com o último gráfico do Brisa ativo na mesma conversa, experimente dizer “Agora transforme em gráfico de pizza”. Veja os <a href="https://github.com/mignoni/brisa/blob/main/LEIA-ME.md#ferramentas-do-codex">limites e comandos</a>.</p></details>
 <details><summary>Por que o Windows pode exibir um aviso?</summary><p>O EXE é distribuído sem assinatura digital. Confira a origem do arquivo e compare o SHA-256 com o publicado no <a href="https://github.com/mignoni/brisa/releases/latest">GitHub Releases</a> antes de executar.</p></details>
 <details><summary>Como desativar as respostas faladas?</summary><p>Diga “Pare de falar as respostas” ou desmarque <b>Falar respostas</b> na janela do Brisa. Você continua lendo as respostas na barra.</p></details>
 </section>
