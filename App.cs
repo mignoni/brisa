@@ -543,7 +543,11 @@ partial class Brisa : Form {
                 if(localResult!=null) {
                     first=elapsed.ElapsedMilliseconds;
                     actions++;
-                    await Answer(localResult,token);
+                    string command=Workspace.Words(request).ToLowerInvariant();
+                    if(command.StartsWith("leia ") || command.StartsWith("liste ") || command=="consulte a integração local") {
+                        ShowReply(localResult);
+                        result.Clear();
+                    } else await Answer(localResult,token);
                     return;
                 }
                 Decision decision=null;

@@ -356,6 +356,64 @@ class Tests {
         var s=new Step { action=value==""?"done":"type",message="Teste",value=value };
         File.WriteAllText("reply.json",Brain.Json(new Automatic { step=s,safe=true }));
     }
+    // Exercise a real Chromium UIA tree under a disposable profile, without a debugging port.
+    static async Task TestBrowser() {
+        string exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),@"Microsoft\Edge\Application\msedge.exe");
+        if(!File.Exists(exe)) exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"Google\Chrome\Application\chrome.exe");
+        if(!File.Exists(exe)) throw new Exception("Chromium required on the Windows test image");
+        var dir=Directory.CreateTempSubdirectory("BrisaBrowser-");
+        var page=Path.Combine(dir.FullName,"test.html");
+        File.WriteAllText(page,"<title>BrisaBrowserTest</title><h1>Pedidos</h1><input aria-label='ClienteBrisa'><input type='password' aria-label='PrivadoBrisa'><button>DetalheBrisa</button>");
+        var config=new System.Diagnostics.ProcessStartInfo(exe){UseShellExecute=false};
+        foreach(string arg in new[]{"--user-data-dir="+dir.FullName,"--no-first-run","--no-default-browser-check","--force-renderer-accessibility","--app="+new Uri(page).AbsoluteUri})
+            config.ArgumentList.Add(arg);
+        using var process=System.Diagnostics.Process.Start(config);
+        using var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(25));
+        var token=timeout.Token;
+        string last="";
+        try {
+            for(int n=0;n<40;n++) {
+                await Task.Delay(350,token);
+                process.Refresh();
+                var win=process.MainWindowHandle;
+                if(win==IntPtr.Zero || Desktop.GetForegroundWindow()!=win || !ControlsMap.Browser(win)) continue;
+                var area=System.Windows.Forms.Screen.FromHandle(win).Bounds;
+                var map=await ControlsMap.Scan(win,area,token);
+                last=map.Table;
+                int id=map.Unique("ClienteBrisa",System.Windows.Automation.ControlType.Edit);
+                if(id==0) continue;
+                Assert(!last.Contains("PrivadoBrisa"));
+                Assert(await map.Execute(new Step{action="fill",x=id,value="Ana"},token));
+                Assert(!await map.Execute(new Step{action="fill",x=id,value="Troca"},token));
+                Console.WriteLine("Browser UIA verified on "+process.ProcessName+": no extension, empty field filled, password excluded");
+                return;
+            }
+            throw new Exception("Missing browser field. Last map "+last[..Math.Min(800,last.Length)]);
+        } finally {
+            if(!process.HasExited) { process.Kill(true); process.WaitForExit(); }
+            try { dir.Delete(true); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+    }
+    sealed class McpFixture(bool allow) : System.Net.Http.HttpMessageHandler {
+        public int calls;
+        protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,System.Threading.CancellationToken token) {
+            Assert(request.RequestUri.AbsoluteUri=="http://127.0.0.1:8099/mcp");
+            var body=JsonNode.Parse(await request.Content.ReadAsStringAsync(token));
+            string method=(string)body["method"];
+            if(method=="tools/call") {
+                calls++;
+                Assert((string)body["params"]["name"]=="status" && body["params"]["arguments"].AsObject().Count==0);
+            }
+            object result=method switch {
+                "initialize"=>new {protocolVersion="2025-06-18",capabilities=new {tools=new {}}},
+                "tools/list"=>new {tools=new[]{new {name="status",annotations=new {readOnlyHint=allow},inputSchema=new {type="object"}}}},
+                "tools/call"=>new {content=new[]{new {type="text",text="ok"}}},
+                _=>new {}
+            };
+            return new System.Net.Http.HttpResponseMessage {Content=new System.Net.Http.StringContent(
+                JsonSerializer.Serialize(new {id=body["id"],result}),System.Text.Encoding.UTF8,"application/json")};
+        }
+    }
     static async Task TestDecisions() {
         using var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30));
         var token=timeout.Token;
@@ -402,6 +460,23 @@ class Tests {
             Assert(File.Exists(P("Imagens/foto.PNG")) && File.Exists(P("Documentos/pessoal.xlsx")));
             Assert(File.ReadAllText(P("Documentos/a.pdf"))=="keep" && File.Exists(P("a.pdf")));
             Assert(File.Exists(P("novo.pdf")) && File.Exists(P("modificado.zip")) && File.Exists(P("outro.xyz")));
+            File.WriteAllText(P("Imagens/foto.PNG"),"changed");
+            Assert(files.Undo(token).Contains("Restaurados 1"));
+            Assert(File.Exists(P("pessoal.xlsx")) && File.Exists(P("Imagens/foto.PNG")));
+            var routines=new Routines(P("routines.json"));
+            routines.Command("salve a rotina dia com abra o paint e depois maximize a janela",out _);
+            new Routines(P("routines.json")).Command("execute a rotina dia",out var steps);
+            Assert(steps.SequenceEqual(new[]{"abra o paint","maximize a janela"}));
+            routines.Command("salve a rotina teste com apague tudo",out _);
+            routines.Command("execute a rotina teste",out var rejected);
+            Assert(rejected==null);
+            Assert((await Documents.Read(Path.GetFullPath("docs/vendas.xlsx"),token)).Contains("Café"));
+            using var ok=new McpFixture(true);
+            Assert(await LocalMcp.Read(new(8099,"status"),ok,token)=="ok" && ok.calls==1);
+            using var deny=new McpFixture(false);
+            try { await LocalMcp.Read(new(8099,"status"),deny,token); Assert(false); } catch(InvalidDataException) {}
+            Assert(deny.calls==0);
+            Console.WriteLine("Workspace verified: undo, local XLSX, routines, read-only MCP fixture");
             timeout.Cancel();
             try { files.Move(token); Assert(false); } catch(OperationCanceledException) {}
             Console.WriteLine("Native tools verified: no image, restricted proposals, Downloads snapshot, Excel ranking and UIA fallback");
@@ -561,7 +636,7 @@ class Tests {
         if(args.Length==1 && args[0]=="--notepad") { TestNotepad(); return; }
         if(args.Length>0 && args[0]=="login") { Console.WriteLine(Environment.GetEnvironmentVariable("BRISA_TEST_LOGIN")??"Logged in using ChatGPT"); return; }
         if(args.Length>0 && args[0]=="exec") { ModelFixture(); return; }
-        if(args.Length==1 && args[0]=="--auto") { TestConcurrentLaunch(); TestStartup(); TestLegacyLaunch(); TestAuto(); return; }
+        if(args.Length==1 && args[0]=="--auto") { TestConcurrentLaunch(); TestStartup(); TestLegacyLaunch(); TestAuto(); Task.Run(TestBrowser).GetAwaiter().GetResult(); return; }
         if(args.Length>0 && args[0]=="app-server") { if(args.Contains("plugins")) PlannerFixture(); else AudioServerFixture(); return; }
         if(args.Length==1 && args[0]=="--voice") {
             Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);

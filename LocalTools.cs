@@ -19,6 +19,7 @@ partial class Brisa {
         string text=Workspace.Words(input),words=text.ToLowerInvariant();
         if(words=="desfaça a organização de downloads" || words=="desfazer organização de downloads")
             return undo?.HasUndo==true?await Task.Run(()=>undo.Undo(token),token):"Nenhuma organização para desfazer nesta sessão.";
+        if(words=="consulte a integração local") return await LocalMcp.Query(token);
         if(words=="cancelar lembrete") {
             ClearReminder();
             return "Lembrete cancelado.";
