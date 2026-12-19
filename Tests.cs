@@ -363,9 +363,13 @@ class Tests {
         if(!File.Exists(exe)) throw new Exception("Chromium required on the Windows test image");
         var dir=Directory.CreateTempSubdirectory("BrisaBrowser-");
         var page=Path.Combine(dir.FullName,"test.html");
-        File.WriteAllText(page,"<title>BrisaBrowserTest</title><h1>Pedidos</h1><input aria-label='ClienteBrisa'><input type='password' aria-label='PrivadoBrisa'><button>DetalheBrisa</button>");
+        var html=File.ReadAllText("docs/teste.html")
+            .Replace("</article>","<input type='password' aria-label='PrivadoBrisa'></article>")
+            .Replace("</body>","<script>form.addEventListener('submit',()=>{if(document.querySelectorAll('tbody tr:not([hidden])').length===2) document.querySelector('button').textContent='ResultadoBrisa'})</script></body>");
+        File.WriteAllText(page,html);
+        File.Copy("docs/site.css",Path.Combine(dir.FullName,"site.css"));
         var config=new System.Diagnostics.ProcessStartInfo(exe){UseShellExecute=false};
-        foreach(string arg in new[]{"--user-data-dir="+dir.FullName,"--no-first-run","--no-default-browser-check","--force-renderer-accessibility","--app="+new Uri(page).AbsoluteUri})
+        foreach(string arg in new[]{"--user-data-dir="+dir.FullName,"--no-first-run","--no-default-browser-check","--app="+new Uri(page).AbsoluteUri})
             config.ArgumentList.Add(arg);
         using var process=System.Diagnostics.Process.Start(config);
         using var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(25));
@@ -380,12 +384,21 @@ class Tests {
                 var area=System.Windows.Forms.Screen.FromHandle(win).Bounds;
                 var map=await ControlsMap.Scan(win,area,token);
                 last=map.Table;
-                int id=map.Unique("ClienteBrisa",System.Windows.Automation.ControlType.Edit);
+                int id=map.Unique("Nome",System.Windows.Automation.ControlType.Edit);
                 if(id==0) continue;
                 Assert(!last.Contains("PrivadoBrisa"));
                 Assert(await map.Execute(new Step{action="fill",x=id,value="Ana"},token));
                 Assert(!await map.Execute(new Step{action="fill",x=id,value="Troca"},token));
-                Console.WriteLine("Browser UIA verified on "+process.ProcessName+": no extension, empty field filled, password excluded");
+                int search=map.Unique("Consultar",System.Windows.Automation.ControlType.Button);
+                Assert(search!=0 && await map.Execute(new Step{action="invoke",x=search,value=""},token));
+                bool result=false;
+                for(int i=0;i<10 && !result;i++) {
+                    await Task.Delay(120,token);
+                    var after=await ControlsMap.Scan(win,area,token);
+                    result=after.Unique("ResultadoBrisa",System.Windows.Automation.ControlType.Button)!=0;
+                }
+                Assert(result);
+                Console.WriteLine("Browser UIA verified on "+process.ProcessName+": no extension, empty field filled, password excluded, query returned two rows");
                 return;
             }
             throw new Exception("Missing browser field. Last map "+last[..Math.Min(800,last.Length)]);

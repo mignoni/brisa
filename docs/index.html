@@ -29,10 +29,15 @@
 </div>
 </div>
 <section id="recursos">
+<div class="try">
+<div><strong>Brisa 2.0</strong><h2>Use o navegador por voz</h2>
+<p>O Brisa usa a acessibilidade do Windows para trabalhar na aba aberta. Não precisa instalar extensão. Experimente com uma lista de pedidos fictícios.</p></div>
+<a href="teste.html">Testar com o Brisa</a>
+</div>
 <h2>O que você pode pedir?</h2>
 <div class="grid">
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="15" rx="3"/><path d="M2 8h20M7 5.5h.1M12 12l4 10 1-5 5-1z" fill="#edeaff"/></svg>
-<h3>Controle aplicativos</h3><p>O Brisa tenta usar os controles da janela ou do navegador antes de enviar uma imagem.</p><q>Preencha o campo Nome com Ana.</q></article>
+<h3>Controle aplicativos</h3><p>O Brisa tenta usar os controles da janela ou do navegador antes de enviar uma imagem.</p><a href="teste.html">Testar em uma página de exemplo</a></article>
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM12 10v7m-3-3 3 3 3-3"/></svg>
 <h3>Organize Downloads</h3><p>Confira as contagens antes de dizer “Confirmar organização”. Arquivos com nomes repetidos são preservados.</p><q>Organize Downloads por tipo.</q></article>
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3m-8 0H5q-2 0-2-2v-3M2 12q10-13 20 0-10 13-20 0Z"/><circle cx="12" cy="12" r="2.6"/></svg>
@@ -56,7 +61,7 @@
 </div>
 <section id="ferramentas">
 <div>
-<strong>Novidades da versão 1.1</strong>
+<strong>Excel para Windows</strong>
 <h2>Das vendas ao gráfico, por voz</h2>
 <p>Abra a planilha de exemplo no Excel para Windows e diga o pedido do exemplo. O Codex escolhe as colunas e o Brisa soma as vendas no computador. O gráfico abre em outra pasta de trabalho para você revisar e salvar.</p>
 <a href="vendas.xlsx" download>Baixar planilha de exemplo (.xlsx)</a>
@@ -75,8 +80,10 @@
 </section>
 <section id="duvidas">
 <h2>Dúvidas frequentes</h2>
+<details><summary>Como uso o navegador sem extensão?</summary><p>Abra a <a href="teste.html">página de teste</a> em primeiro plano e inicie a voz no Brisa. O aplicativo tenta ler os controles disponíveis no Windows. Se o site não fornecer informações suficientes, o Brisa pode pedir uma imagem ao computador para análise pelo Codex. Use F9 para interromper.</p></details>
+<details><summary>O que mais posso fazer na versão 2.0?</summary><p>Experimente “Liste as janelas”, “Leia a tela localmente” ou “Desfaça a organização de Downloads”. O <a href="https://github.com/mignoni/brisa/blob/main/LEIA-ME.md#novos-comandos">guia de comandos</a> explica rotinas, documentos, lembretes e integrações opcionais.</p></details>
 <details><summary>O que preciso para usar?</summary><p>Windows 10 x64 a partir da compilação 19041 ou Windows 11 x64, internet, microfone e uma conta com acesso ao Codex e à voz em tempo real. O Brisa tem código aberto. O uso de voz e imagens consome os limites da sua conta.</p></details>
-<details><summary>O que é compartilhado com o Codex?</summary><p>O Brisa envia áudio enquanto escuta e imagens da tela em consultas visuais. Conforme o pedido, o Codex recebe contagens de arquivos, cabeçalhos de colunas ou nomes de controles. As respostas faladas podem incluir resultados da planilha. Por padrão, captura o monitor inteiro da janela ativa. Para limitar a captura, abra a janela do Brisa e escolha <b>Avançadas → Somente a janela ativa</b>. O assistente pode clicar e digitar automaticamente. Supervisione as ações e evite tarefas sensíveis.</p></details>
+<details><summary>O que é compartilhado com o Codex?</summary><p>O Brisa envia áudio enquanto escuta e imagens da tela em consultas visuais. Conforme o pedido, o Codex recebe contagens de arquivos, cabeçalhos de colunas ou nomes de controles. Ao pedir leitura, o Codex pode receber trechos de documentos e tabelas acessíveis. As respostas faladas podem incluir resultados da planilha. Por padrão, captura o monitor inteiro da janela ativa. Para limitar a captura, abra a janela do Brisa e escolha <b>Avançadas → Somente a janela ativa</b>. O assistente pode clicar e digitar automaticamente. Supervisione as ações e evite tarefas sensíveis.</p></details>
 <details><summary>Como posso testar sem mover arquivos?</summary><p>Diga “Quantos arquivos há em Downloads por tipo?”. O Brisa conta documentos, imagens, instaladores e compactados compatíveis na pasta principal. Para mover arquivos, peça para organizar e confirme por voz em até 60 segundos. F9 cancela sem desfazer o que já foi movido.</p></details>
 <details><summary>Preciso instalar o Excel?</summary><p>Somente para a integração experimental com planilhas. Com o último gráfico do Brisa ativo na mesma conversa, experimente dizer “Agora transforme em gráfico de pizza”. Veja os <a href="https://github.com/mignoni/brisa/blob/main/LEIA-ME.md#ferramentas-do-codex">limites e comandos</a>.</p></details>
 <details><summary>Por que o Windows pode exibir um aviso?</summary><p>O EXE é distribuído sem assinatura digital. Confira a origem do arquivo e compare o SHA-256 com o publicado no <a href="https://github.com/mignoni/brisa/releases/latest">GitHub Releases</a> antes de executar.</p></details>
