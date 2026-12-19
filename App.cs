@@ -495,7 +495,7 @@ partial class Brisa : Form {
         var token=session.Token;
         var handle=Handle;
         string history="",last="";
-        int repeats=0,requests=0,actions=0,replans=0;
+        int repeats=0,requests=0,actions=0,replans=0,images=0,uia=0;
         var elapsed=Stopwatch.StartNew();
         long first=-1,planning=0;
         bool compat=false,sentImage=false;
@@ -612,13 +612,16 @@ partial class Brisa : Form {
                         return;
                     }
                 }
-                bool tryControls=Decision.PreferControls(request);
+                bool reading=Decision.Reading(request);
+                bool tryControls=Decision.PreferControls(request) || reading || ControlsMap.Browser(window);
+                using var events=new WindowEvents(window);
                 byte[] image=null;
                 for(int i=1;i<=25;i++) {
                     var step=pending.Count==0?local:pending.Dequeue();
                     if(step==null) {
                         if(compact && !tryControls) bar.Opacity=0;
-                        await Task.Delay(tryControls && actions>0?180:50,token);
+                        if(tryControls) await events.Wait(token);
+                        else await Task.Delay(50,token);
                         window=Desktop.GetForegroundWindow();
                         if(capture.Single && window!=original)
                             throw new InvalidDataException("A janela ativa mudou. Peça de novo na janela desejada.");
@@ -634,7 +637,7 @@ partial class Brisa : Form {
                             controls=await scan.WaitAsync(token);
                             if(controls.Has(1)) {
                                 Notice("Consultando controles…");
-                                var scope=new Decision(controls.Table,history);
+                                var scope=new Decision(controls.Table,history,reading?controls:null);
                                 long started=elapsed.ElapsedMilliseconds;
                                 requests++;
                                 plan=await Hybrid.Observe(window,bounds,t=>planner.Plan(task,"",null,null,t,scope),token);
@@ -659,6 +662,7 @@ partial class Brisa : Form {
                             controls=await scan.WaitAsync(token);
                             requests++;
                             long start=elapsed.ElapsedMilliseconds;
+                            images++;
                             plan=await Hybrid.Observe(window,bounds,t=>planner.Plan(task,history,image,controls.Table,t),token);
                             planning+=elapsed.ElapsedMilliseconds-start;
                         }
@@ -692,7 +696,7 @@ partial class Brisa : Form {
                     }
                     if(step.Pointer && capture.Single) Desktop.ValidateOwner(window,Desktop.Target(bounds,step));
                     if(ControlsMap.Actions.Contains(step.action)) {
-                        if(!await controls.Execute(step,token)) {
+                        events.Arm();\n                        if(!await controls.Execute(step,token)) {
                             if(++replans>2) throw new InvalidDataException("O controle mudou. Confira a janela e tente novamente.");
                             tryControls=false;
                             pending.Clear();
@@ -700,6 +704,7 @@ partial class Brisa : Form {
                             image=null;
                             continue;
                         }
+                        uia++;
                     } else await Automatic.Execute(step,bounds,window,token);
                     actions++;
                     if(first<0) first=elapsed.ElapsedMilliseconds;
@@ -719,7 +724,7 @@ partial class Brisa : Form {
             result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
         finally {
             if(!IsDisposed) advanced.Enabled=true;
-            bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat,requests==0?"local":sentImage?capture.Mode:"sem imagem");
+            bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat,requests==0?"local":sentImage?capture.Mode:"sem imagem",images,uia);
             session.Cancel();
             if(listening==null) Desktop.UnregisterHotKey(handle,2);
             session.Dispose(); session=null; busy=false;

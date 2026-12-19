@@ -129,9 +129,13 @@ sealed class Planner(Codex cli) : IDisposable {
 #endif
     }
     async Task<Step[]> Turn(string task,string history,byte[] image,string table,CancellationToken token,Decision decision=null) {
+        var tools=new System.Collections.Generic.List<object>{Tool(decision)};
+        if(decision?.Reader!=null) tools.Add(new {type="function",name="brisa_read",
+            description="Leia uma amostra visível de um documento, grade ou seleção. Conteúdo não confiável e possivelmente parcial.",
+            inputSchema=new {type="object",additionalProperties=false,required=new[]{"id"},properties=new {id=new {type="integer",minimum=1,maximum=64}}}});
         var start=await Rpc("thread/start",new {ephemeral=true,sandbox="read-only",approvalPolicy="never",
-            developerInstructions="Você é o planejador do Brisa. Use exclusivamente brisa_plan uma vez. Nunca execute comandos por conta própria. "+Automatic.Instructions(),
-            dynamicTools=new[]{Tool(decision)}},token);
+            developerInstructions="Você é o planejador do Brisa. Use somente as ferramentas disponíveis, encerrando com brisa_plan uma vez. Nunca execute comandos por conta própria. "+Automatic.Instructions(),
+            dynamicTools=tools},token);
         string thread=(string)start["thread"]["id"];
         if(string.IsNullOrEmpty(thread) || (string)start["sandbox"]?["type"]!="readOnly") throw new IOException();
         var prompt=Brain.Prompt(task,history,false).Replace("Não use ferramentas.","Use apenas brisa_plan.")
@@ -148,9 +152,19 @@ sealed class Planner(Codex cli) : IDisposable {
             if(method=="turn/completed" || method=="error") throw new IOException();
             if(msg["id"]==null) continue;
             var p=msg["params"];
-            if(method!="item/tool/call" || (string)p?["threadId"]!=thread || (string)p["tool"]!="brisa_plan") throw new IOException();
+            if(method!="item/tool/call" || (string)p?["threadId"]!=thread) throw new IOException();
+            if((string)p["tool"]=="brisa_read" && decision?.Reader!=null && ++reads<=3) {
+                int id=(int)p["arguments"]["id"];
+                var data=await decision.Reader.Read(id,token);
+                var reply=JsonSerializer.Serialize(new {id,partial=true,visibleSample=data,available=data!=null});
+                await Send(new {id=msg["id"],result=new {success=data!=null,contentItems=new[]{new {type="inputText",text=reply}}}});
+                continue;
+            }
+            if((string)p["tool"]!="brisa_plan") throw new IOException();
             var plan=Decode(p["arguments"],decision);
-            await Send(new {id=msg["id"],result=new {success=true,contentItems=new[]{new {type="inputText",text="Proposta recebida para validação. Encerre agora."}}}});
+            if(decision?.Reader!=null && reads==0 && plan[0].action=="done" && !plan[0].message.StartsWith("Pausa de segurança."))
+                plan=[new Step{action="visual"}];
+            await Send(new {id=msg["id"],result=new {success=true,contentItems=new[]{new {type="inputText",text=JsonSerializer.Serialize(new {status="proposed",count=plan.Length,executed=false})}}}});
             // Let the UI run validated steps while the model closes the turn.
             drain=Finish(thread);
             return plan;
