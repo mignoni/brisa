@@ -696,7 +696,8 @@ partial class Brisa : Form {
                     }
                     if(step.Pointer && capture.Single) Desktop.ValidateOwner(window,Desktop.Target(bounds,step));
                     if(ControlsMap.Actions.Contains(step.action)) {
-                        events.Arm();\n                        if(!await controls.Execute(step,token)) {
+                        events.Arm();
+                        if(!await controls.Execute(step,token)) {
                             if(++replans>2) throw new InvalidDataException("O controle mudou. Confira a janela e tente novamente.");
                             tryControls=false;
                             pending.Clear();
@@ -709,7 +710,11 @@ partial class Brisa : Form {
                     actions++;
                     if(first<0) first=elapsed.ElapsedMilliseconds;
                     RestoreBar();
-                    history+="\n"+Brain.Json(step);
+                    history+="\n"+System.Text.Json.JsonSerializer.Serialize(new {
+                        step=System.Text.Json.Nodes.JsonNode.Parse(Brain.Json(step)),
+                        control=ControlsMap.Actions.Contains(step.action)?controls.Label(step.x):null,
+                        outcome=ControlsMap.Actions.Contains(step.action) && step.action!="invoke"?"verified":"sent_check_result"
+                    });
                     if(step.action=="open") await Task.Delay(350,token);
                 }
                 result.Text="Limite de ações atingido. Confira o resultado antes de continuar.";

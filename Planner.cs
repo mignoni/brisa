@@ -146,6 +146,7 @@ sealed class Planner(Codex cli) : IDisposable {
         var input=new System.Collections.Generic.List<object>{new {type="text",text=prompt,text_elements=Array.Empty<object>()}};
         if(decision==null) input.Add(new {type="image",url="data:image/jpeg;base64,"+Convert.ToBase64String(image)});
         await Rpc("turn/start",new {threadId=thread,input},token);
+        int reads=0;
         while(true) {
             var msg=await Next(token);
             string method=(string)msg["method"];

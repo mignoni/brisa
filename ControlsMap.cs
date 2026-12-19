@@ -47,7 +47,8 @@ sealed class ControlsMap(IntPtr window, Rectangle bounds) {
         Hybrid.Query(()=>{
             var result=new ControlsMap(window,bounds);
             var walker=TreeWalker.ControlViewWalker;
-            var cache=Cache();\n            var pending=new Queue<AutomationElement>();
+            var cache=Cache();
+            var pending=new Queue<AutomationElement>();
             pending.Enqueue(AutomationElement.FromHandle(window));
             long deadline=Environment.TickCount64+340;
             int budget=240;
