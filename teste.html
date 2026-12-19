@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pedidos de exemplo — Brisa</title>
+<link rel="icon" href="imagens/brisa.png">
+<link rel="stylesheet" href="site.css">
+<style>
+body{background:linear-gradient(140deg,#e7f7ff,#f4f1ff);min-height:100vh}
+main{margin:3vh auto 0;width:min(900px,92%);padding-bottom:44px}
+h1{font-size:clamp(35px,5vw,60px)}
+p{margin:18px 0}
+article{background:white;padding:clamp(18px,4vw,40px);border-radius:22px;box-shadow:0 10px 50px #3927720d}
+form{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+label{flex:1 1 200px;font-weight:bold}
+input,button{font:inherit;border:1px solid #a6b3cc;border-radius:12px;padding:12px 18px}
+input{display:block;width:100%;margin-top:6px}
+button{background:#5031db;color:white;cursor:pointer;border-color:#5031db;font-weight:600}
+button[type=reset]{color:#4a3ba2;background:white}
+button:hover{background:#27138c;color:white}
+table{border-collapse:collapse;width:100%;font-size:clamp(14px,2vw,17px)}
+td,th{text-align:left;border-bottom:1px solid #e2e7f0;padding:12px 2px}
+td:last-child,th:last-child{text-align:right}
+th{color:#50449d}
+small{line-height:1.5}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./"><img width="40" height="40" src="imagens/brisa.png" alt="">Brisa</a><a href="./">Voltar ao site</a></header>
+<main>
+<h1>Pedidos de <em>exemplo</em></h1>
+<p>Com o Brisa ouvindo, diga <b>“Preencha o campo Nome com Ana”</b>. Depois diga <b>“Clique em Consultar”</b>. Você deve ver dois pedidos, no total de R$ 180,00.</p>
+<article>
+<form autocomplete="off">
+<label>Nome<input type="text" maxlength="40" placeholder="Exemplo: Ana" id="nome"></label>
+<button>Consultar</button><button type="reset">Limpar</button>
+</form>
+<p role="status">4 pedidos</p>
+<table aria-label="Pedidos"><thead><tr><th>Pedido</th><th>Cliente</th><th>Valor</th></tr></thead>
+<tbody>
+<tr><td>101</td><td>Ana</td><td>R$ 120,00</td></tr>
+<tr><td>102</td><td>Bia</td><td>R$ 40,00</td></tr>
+<tr><td>103</td><td>Ana</td><td>R$ 60,00</td></tr>
+<tr><td>104</td><td>Leo</td><td>R$ 200,00</td></tr>
+</tbody></table>
+</article>
+<p>Experimente perguntar “Qual é o total dos pedidos visíveis?”. Use <b>Limpar</b> para recomeçar.</p>
+<small>Dados fictícios. Esta página filtra os pedidos no navegador. Não acessa o microfone nem armazena os nomes. O aplicativo Brisa pode compartilhar áudio, textos e imagens com o Codex.</small>
+</main>
+<script>
+const form=document.querySelector('form');
+function filter(value){
+  let count=0;
+  for(const row of document.querySelectorAll('tbody tr')){
+    row.hidden=!row.cells[1].textContent.toLowerCase().includes(value.toLowerCase().trim());
+    if(!row.hidden) count++;
+  }
+  document.querySelector('[role=status]').textContent=count+(count===1?' pedido':' pedidos');
+}
+form.addEventListener('submit',event=>{event.preventDefault();filter(document.querySelector('#nome').value)});
+form.addEventListener('reset',()=>filter(''));
+</script>
+</body>
+</html>
