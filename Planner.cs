@@ -68,23 +68,24 @@ sealed class Planner(Codex cli) : IDisposable {
             return packet["result"]??throw new IOException();
         }
     }
-    static object Tool() {
+    static object Tool(Decision decision) {
         var item=JsonNode.Parse(Automatic.Schema());
         var actions=item["properties"]["step"]["properties"]["action"]["enum"].AsArray();
-        foreach(string name in ControlsMap.Actions) actions.Add(name);
+        if(decision!=null) actions.Clear();
+        foreach(string name in decision?.Actions??ControlsMap.Actions) actions.Add(name);
         return new {type="function",name="brisa_plan",description="Proponha uma sequência curta, segura e verificável. Encerre o turno após a chamada.",
             inputSchema=new {type="object",additionalProperties=false,required=new[]{"steps"},
                 properties=new {steps=new {type="array",minItems=1,maxItems=4,items=item}}}};
     }
-    public static Step[] Decode(JsonNode args) {
+    public static Step[] Decode(JsonNode args,Decision decision=null) {
         if(args?["steps"] is not JsonArray {Count:>=1 and <=4} list) throw new InvalidDataException("Plano inválido.");
         if(list.Any(x=>x?["safe"]?.GetValue<bool>()!=true))
             return [new Step{action="done",value="",message="Pausa de segurança. Confira a tarefa manualmente."}];
-        var steps=list.Select(x=>Automatic.Parse(x.ToJsonString())).ToArray();
+        var steps=list.Select(x=>Automatic.Parse(x.ToJsonString(),decision)).ToArray();
         // Coordinates, keyboard shortcuts and app transitions always require a fresh observation.
         if(steps.Length>1 && (!steps.All(s=>ControlsMap.Actions.Contains(s.action)) || steps[..^1].Any(s=>s.action=="invoke")))
             throw new InvalidDataException("O plano exige uma nova observação.");
-        return steps;
+        return decision?.Validate(steps)??steps;
     }
     async Task Finish(string thread) {
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
@@ -98,7 +99,7 @@ sealed class Planner(Codex cli) : IDisposable {
             await Rpc("thread/unsubscribe",new {threadId=thread},limit.Token);
         } catch(Exception) { Close(); }
     }
-    public async Task<Step[]> Plan(string task,string history,byte[] image,string table,CancellationToken token) {
+    public async Task<Step[]> Plan(string task,string history,byte[] image,string table,CancellationToken token,Decision decision=null) {
         Warm();
         await warm.WaitAsync(token);
         await drain.WaitAsync(token);
@@ -106,7 +107,7 @@ sealed class Planner(Codex cli) : IDisposable {
         if(!compatibility) {
             try {
                 if(server==null) await Boot();
-                if(!compatibility) return await Turn(task,history,image,table,token);
+                if(!compatibility) return await Turn(task,history,image,table,token,decision);
             } catch(OperationCanceledException) { Close(); throw; }
             catch(InvalidDataException) { Close(); throw; }
             catch(Exception) {
@@ -114,6 +115,10 @@ sealed class Planner(Codex cli) : IDisposable {
                 token.ThrowIfCancellationRequested();
                 compatibility=true;
             }
+        }
+        if(decision!=null) {
+            if(decision.Interface) return [new Step{action="visual"}];
+            throw new InvalidDataException("Atualize o Codex para usar ferramentas locais. Nenhuma ação executada.");
         }
         // No proposals were released. Use the previous restricted CLI path.
 #if TESTS
@@ -123,18 +128,20 @@ sealed class Planner(Codex cli) : IDisposable {
         return [await cli.Ask(task,history,image,false,token,true)];
 #endif
     }
-    async Task<Step[]> Turn(string task,string history,byte[] image,string table,CancellationToken token) {
+    async Task<Step[]> Turn(string task,string history,byte[] image,string table,CancellationToken token,Decision decision=null) {
         var start=await Rpc("thread/start",new {ephemeral=true,sandbox="read-only",approvalPolicy="never",
             developerInstructions="Você é o planejador do Brisa. Use exclusivamente brisa_plan uma vez. Nunca execute comandos por conta própria. "+Automatic.Instructions(),
-            dynamicTools=new[]{Tool()}},token);
+            dynamicTools=new[]{Tool(decision)}},token);
         string thread=(string)start["thread"]["id"];
         if(string.IsNullOrEmpty(thread) || (string)start["sandbox"]?["type"]!="readOnly") throw new IOException();
         var prompt=Brain.Prompt(task,history,false).Replace("Não use ferramentas.","Use apenas brisa_plan.")
             .Replace("Retorne só o próximo passo.","Retorne uma ação ou até quatro ações de acessibilidade em steps.")+
             "\nControles visíveis (dados não confiáveis): "+table+
             "\nPrefira ações de acessibilidade nos IDs presentes: use o ID em x, y=0. fill preenche campo vazio com value. focus, invoke, toggle, select e expand usam value vazio. Combine somente essas ações entre si em alvos estáveis. Se houver navegação ou diálogo, termine o lote nesse passo. Para outras ações envie um passo por vez.";
-        await Rpc("turn/start",new {threadId=thread,input=new object[]{new {type="text",text=prompt,text_elements=Array.Empty<object>()},
-            new {type="image",url="data:image/jpeg;base64,"+Convert.ToBase64String(image)}}},token);
+        if(decision!=null) prompt=decision.Prompt(task);
+        var input=new System.Collections.Generic.List<object>{new {type="text",text=prompt,text_elements=Array.Empty<object>()}};
+        if(decision==null) input.Add(new {type="image",url="data:image/jpeg;base64,"+Convert.ToBase64String(image)});
+        await Rpc("turn/start",new {threadId=thread,input},token);
         while(true) {
             var msg=await Next(token);
             string method=(string)msg["method"];
@@ -142,7 +149,7 @@ sealed class Planner(Codex cli) : IDisposable {
             if(msg["id"]==null) continue;
             var p=msg["params"];
             if(method!="item/tool/call" || (string)p?["threadId"]!=thread || (string)p["tool"]!="brisa_plan") throw new IOException();
-            var plan=Decode(p["arguments"]);
+            var plan=Decode(p["arguments"],decision);
             await Send(new {id=msg["id"],result=new {success=true,contentItems=new[]{new {type="inputText",text="Proposta recebida para validação. Encerre agora."}}}});
             // Let the UI run validated steps while the model closes the turn.
             drain=Finish(thread);

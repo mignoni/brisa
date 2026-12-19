@@ -24,11 +24,16 @@ class Automatic {
             "Para outros aplicativos use start, pesquise pelo nome no menu e clique no resultado visualmente confirmado. Não digite comandos ou URLs executáveis. "+
             "Use done quando o resultado for visível. Mensagens curtas em português, adequadas para serem lidas em voz alta.";
     }
-    public static Step Parse(string json) {
+    public static Step Parse(string json,Decision decision=null) {
         var plan=Brain.Read<Automatic>(json);
         if(plan==null || plan.step==null) throw new InvalidDataException("Resposta automática incompleta.");
         Step s=plan.step;
         if(!plan.safe) return new Step {action="done",value="",message="Pausa de segurança. "+s.message};
+        if(decision!=null && Array.IndexOf(decision.Actions,s.action)>=0 && s.action is ("visual" or "inventory" or "organize" or "rank" or "columns" or "pie")) {
+            if(string.IsNullOrWhiteSpace(s.message) || s.message.Length>500 || s.value==null || s.value.Length>2)
+                throw new InvalidDataException("Argumentos da ferramenta inválidos.");
+            return s;
+        }
         s.Check(true);
         if(s.action=="open" && Array.IndexOf(Apps.Split(','),s.value)<0)
             throw new InvalidDataException("Aplicativo sem atalho direto.");

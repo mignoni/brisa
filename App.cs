@@ -297,12 +297,16 @@ partial class Brisa : Form {
     void RestoreBar() {
         if(compact && !IsDisposed) bar.Opacity=1;
     }
+    Downloads proposed;
+    long expires;
     void StopAll() {
+        proposed=null;
         turn++; queued=null;
         if(listening!=null) listening.Cancel();
         if(session!=null) session.Cancel();
     }
     void ClearConversation() {
+        proposed=null;
         turn++; queued=null; previousRequest=conversation=lastReply="";
         replies.Clear(); result.Text="Pronto para outro pedido.";
         Notice(result.Text);
@@ -416,6 +420,7 @@ partial class Brisa : Form {
         queued=null;
         if(session!=null) session.Cancel();
         if(!final) { PrepareControls(); return; }
+        if(!Decision.Confirm(text)) proposed=null;
         if(Voice.StopWord(text)) {
             status.Text="Ouvindo • F9 desliga";
             previousRequest=conversation="";
@@ -517,6 +522,56 @@ partial class Brisa : Form {
                 var bounds=Area();
                 Desktop.Check(window,bounds,token);
                 Automatic.Guard(window);
+                if(Decision.Confirm(request)) {
+                    var snapshot=proposed;
+                    proposed=null;
+                    if(snapshot==null || Environment.TickCount64>expires)
+                        await Answer("Nenhuma organização pendente. Peça para organizar Downloads primeiro.",token);
+                    else {
+                        Notice("Organizando Downloads…");
+                        var report=await Task.Run(()=>snapshot.Move(token),token);
+                        token.ThrowIfCancellationRequested();
+                        actions++;
+                        await Answer(report,token);
+                    }
+                    return;
+                }
+                Decision decision=null;
+                if(Decision.FilesRequest(request)) {
+                    Notice("Conferindo Downloads…");
+                    var files=await Task.Run(()=>new Downloads(token),token);
+                    decision=new Decision(files,Decision.Match(request,@"\b(organiz\w*|separ\w*|agrup\w*|classifi\w*)\b"));
+                } else if(Decision.SalesRequest(request)) {
+                    Notice("Conferindo colunas do Excel…");
+                    decision=new Decision(await Sales.Capture(window,token),Decision.Match(request,@"\bgr[áa]fico\b"));
+                }
+                if(decision!=null) {
+                    requests++;
+                    long started=elapsed.ElapsedMilliseconds;
+                    var choice=(await planner.Plan(request,"",null,null,token,decision)).Single();
+                    planning+=elapsed.ElapsedMilliseconds-started;
+                    Desktop.Check(window,bounds,token);
+                    string message=choice.message;
+                    if(choice.action is "inventory" or "organize") {
+                        var files=decision.Files;
+                        message=files.Summary;
+                        if(choice.action=="organize" && files.CanMove) {
+                            if(!continuous.Checked) message+=" Ative a voz contínua e repita para confirmar por voz.";
+                            else {
+                                proposed=files; expires=Environment.TickCount64+60000;
+                                message+=" Para mover esses arquivos para subpastas de Downloads, diga confirmar organização em até um minuto.";
+                            }
+                        } else if(choice.action=="organize" && !files.CanMove) message+=" Limite de 500 arquivos por vez.";
+                    } else if(choice.action is "rank" or "columns" or "pie") {
+                        message=await decision.Sheet.Report(choice,token);
+                    }
+                    token.ThrowIfCancellationRequested();
+                    first=elapsed.ElapsedMilliseconds;
+                    actions++;
+                    await Answer(message,token);
+                    return;
+                }
+                Step local=null;
                 Step local=null;
                 if(independent) {
                     if(Desktop.Local(request,window,bounds,token)) {
@@ -548,6 +603,22 @@ partial class Brisa : Form {
                         actions++;
                         await Answer(local.message,token);
                         return;
+                    }
+                }
+                if(local==null && Decision.PreferControls(request) && !planner.Compat) {
+                    controls=await (prepared!=null && preparedWindow==window && Environment.TickCount64-preparedAt<1500?
+                        prepared:ControlsMap.Scan(window,bounds,token)).WaitAsync(token);
+                    prepared=null;
+                    if(controls.Has(1)) {
+                        Notice("Consultando controles…");
+                        var scope=new Decision(controls.Table);
+                        long started=elapsed.ElapsedMilliseconds;
+                        requests++;
+                        var plan=await Hybrid.Observe(window,bounds,t=>planner.Plan(task,"",null,null,t,scope),token);
+                        planning+=elapsed.ElapsedMilliseconds-started;
+                        Desktop.Check(window,bounds,token);
+                        if(plan[0].action!="visual" && plan.All(s=>!ControlsMap.Actions.Contains(s.action) || controls.Has(s.x)))
+                            foreach(var item in plan) pending.Enqueue(item);
                     }
                 }
                 byte[] image=null;
