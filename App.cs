@@ -199,7 +199,7 @@ partial class Brisa : Form {
         monitorItem.Click+=delegate { SetScope(false); };
         windowItem.Click+=delegate { SetScope(true); };
         SetScope(false);
-        Disposed+=delegate { settings.Dispose(); };
+        Disposed+=delegate { ClearReminder(); settings.Dispose(); };
         speak.CheckedChanged+=delegate { UpdateAudio(); };
         toggle=ActionButton("Iniciar",27,512,delegate { StartClicked(); },true);
         Put(status,26,341,320,24,"Microfone desligado");
@@ -530,11 +530,20 @@ partial class Brisa : Form {
                         await Answer("Nenhuma organização pendente. Peça para organizar Downloads primeiro.",token);
                     else {
                         Notice("Organizando Downloads…");
+                        undo=snapshot;
                         var report=await Task.Run(()=>snapshot.Move(token),token);
                         token.ThrowIfCancellationRequested();
                         actions++;
                         await Answer(report,token);
                     }
+                    return;
+                }
+                var localResult=await LocalTools(request,window,bounds,token);
+                token.ThrowIfCancellationRequested();
+                if(localResult!=null) {
+                    first=elapsed.ElapsedMilliseconds;
+                    actions++;
+                    await Answer(localResult,token);
                     return;
                 }
                 Decision decision=null;

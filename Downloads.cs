@@ -16,7 +16,26 @@ sealed class Downloads {
     }
     record Item(string Name,string Group,long Size,DateTime Modified);
     readonly List<Item> items=new();
+    readonly List<Item> movedItems=new();
     readonly string root;
+    internal bool HasUndo=>movedItems.Count!=0;
+    internal string Undo(CancellationToken token) {
+        int count=0;
+        foreach(var item in movedItems.ToArray()) {
+            token.ThrowIfCancellationRequested();
+            try {
+                CheckFolder(root);
+                string folder=Path.Combine(root,item.Group);
+                CheckFolder(folder);
+                var source=new FileInfo(Path.Combine(folder,item.Name));
+                if(!Eligible(source) || source.Length!=item.Size || source.LastWriteTimeUtc!=item.Modified) continue;
+                File.Move(source.FullName,Path.Combine(root,item.Name),false);
+                movedItems.Remove(item);
+                count++;
+            } catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException) {}
+        }
+        return $"Restaurados {count}. Pendentes {movedItems.Count}.";
+    }
     const FileAttributes Skip=FileAttributes.Hidden|FileAttributes.System|FileAttributes.ReparsePoint|FileAttributes.Offline;
     static string Group(string ext)=>ext.ToLowerInvariant() switch {
         ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif"=>"Imagens",
@@ -63,7 +82,7 @@ sealed class Downloads {
                 string target=Path.Combine(folder,item.Name);
                 token.ThrowIfCancellationRequested();
                 File.Move(src.FullName,target,false);
-                if(File.Exists(target)) moved++;
+                if(File.Exists(target)) { movedItems.Add(item); moved++; }
             } catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException) {
                 // Locked files, collisions and unsafe folders are left alone.
             }

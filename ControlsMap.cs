@@ -74,6 +74,10 @@ sealed class ControlsMap(IntPtr window, Rectangle bounds) {
 
     public bool Has(int id)=>id>0 && id<=targets.Count;
     internal string Label(int id)=>Has(id)?targets[id-1].Name:"";
+    internal string Tabs() {
+        var names=targets.Where(t=>t.Kind==ControlType.TabItem).Select(t=>t.Name).Take(12).ToArray();
+        return names.Length==0?"O navegador não expôs as abas.":string.Join(" • ",names);
+    }
     internal int Unique(string label,ControlType kind) {
         var ids=targets.Select((t,i)=>(t,id:i+1)).Where(p=>p.t.Kind==kind &&
             p.t.Name.Equals(label,StringComparison.OrdinalIgnoreCase)).ToArray();
