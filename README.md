@@ -7,7 +7,7 @@
 
 O Brisa é um assistente de voz em português para Windows. Peça para abrir um aplicativo, localizar um botão ou explicar o que aparece na tela. Ele usa sua conta do ChatGPT pelo Codex, sem chave de API. É um projeto experimental independente da OpenAI.
 
-**[Baixar o EXE 1.1.0 para Windows x64](https://github.com/mignoni/brisa/releases/download/v1.1.0/Brisa-1.1.0-win-x64.exe)** · [ZIP com guias](https://github.com/mignoni/brisa/releases/download/v1.1.0/Brisa-1.1.0-win-x64.zip) · [Última versão](https://github.com/mignoni/brisa/releases/latest)
+**[Baixar o EXE 2.0.0 para Windows x64](https://github.com/mignoni/brisa/releases/download/v2.0.0/Brisa-2.0.0-win-x64.exe)** · [ZIP com guias](https://github.com/mignoni/brisa/releases/download/v2.0.0/Brisa-2.0.0-win-x64.zip) · [Última versão](https://github.com/mignoni/brisa/releases/latest)
 
 [Site do Brisa](https://mignoni.github.io/brisa/) · [Guia de uso](LEIA-ME.md) · [Problemas comuns](LEIA-ME.md#problemas-comuns) · [Privacidade](LEIA-ME.md#privacidade-e-limites) · [Desenvolvimento](https://github.com/mignoni/brisa/blob/main/CONTRIBUTING.md)
 
@@ -21,7 +21,15 @@ O Brisa é um assistente de voz em português para Windows. Peça para abrir um 
 4. **Faça o primeiro pedido.** Deixe uma janela comum em primeiro plano, clique em **Iniciar** e aguarde **Ouvindo**. Diga **“Abra a calculadora”**. A Calculadora do Windows deve abrir. A resposta aparece na barra.
 5. **Encerre o teste.** Pressione **F9** ou clique em **Parar**. Para sair do aplicativo, clique em **×**.
 
-## Ferramentas do Codex no Brisa 1.1
+## Experimente o Brisa 2.0 sem extensão
+
+Abra os [pedidos de exemplo](https://mignoni.github.io/brisa/teste.html) no Edge. Com a página em primeiro plano, diga **“Preencha o campo Nome com Ana”** e depois **“Clique em Consultar”**. O filtro deve mostrar dois pedidos no total de R$ 180,00.
+
+O Brisa trabalha com o navegador aberto usando a acessibilidade do Windows. Ele consulta controles, aguarda eventos e pode ler amostras de tabelas quando solicitado. A análise visual continua disponível se a interface não expuser os dados necessários. Não é preciso configurar uma porta de depuração.
+
+Confira os [novos comandos](LEIA-ME.md#novos-comandos) para abas, janelas, OCR local, busca, arquivos copiados, rascunhos do Office, rotinas, lembretes, integração local opcional e reversão da última organização de Downloads.
+
+## Ferramentas do Codex no Brisa 2.0
 
 Você continua usando a conta do ChatGPT pelo Codex. O Brisa oferece ao modelo as ferramentas permitidas para o pedido e valida cada escolha no Windows. Experimente com dados fictícios.
 

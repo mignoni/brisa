@@ -43,10 +43,22 @@ A sessão autenticada do Codex recebe um esquema de `brisa_plan` específico par
 - Na interface, o modelo pode usar até quatro controles por lote. O próximo turno recebe o histórico e novos IDs. Uma solicitação de visão, o modo de compatibilidade ou um controle indisponível permite seguir pelo caminho visual. As amostras locais para detectar mudança de tela continuam ativas.
 - `Tests.exe` usa um servidor Codex simulado e arquivos temporários para verificar o esquema permitido, a ausência de imagem, conflitos de arquivos, cancelamento e soma por grupo. `--auto` cobre a seleção de um campo pelo modelo simulado e a conclusão após o preenchimento. O Excel real e a conta do usuário exigem teste manual. Veja [o roteiro](LEIA-ME.md#ferramentas-do-codex).
 
+### Navegadores e ferramentas locais da versão 2.0
+
+O Chrome, Edge, Firefox, Opera e Brave são identificados pelo processo em primeiro plano. O Brisa usa UI Automation também fora do navegador. Não há leitura do HTML, controle por extensão ou ativação de portas de depuração. A consulta em lote usa CacheRequest. O mapa registra capacidades e foco. As propriedades atuais são verificadas novamente antes de cada ação.
+
+O planejador pode chamar `brisa_read` até três vezes por turno de leitura. O executor limita as amostras a 12 × 8 células, textos visíveis de até 1.600 caracteres ou seleções de até dez itens. A resposta de `brisa_plan` confirma apenas uma proposta. Os resultados de execução são incluídos no histórico seguinte como `verified` ou `sent_check_result`. Eventos sinalizam quando consultar a interface novamente e não provam conclusão. O classificador local por vizinhos usa frases de exemplo para escolher a ordem de observação, sem autorizar operações.
+
+O teste de navegador no Windows executa a página de exemplo com dados sintéticos em perfil temporário, verifica o preenchimento, a proteção de senha e o resultado de duas linhas após a consulta. Os testes MCP usam um transporte simulado. O OCR registra indisponibilidade se o Windows não tiver um reconhecedor. A dica de métricas da barra mostra o tempo entre ações quando aplicável. O contador de imagens mede as entradas visuais de planejamento, não as amostras de tela locais.
+
 ## Arquivos principais
 
 | Arquivo | Responsabilidade |
 | --- | --- |
+| [LocalTools.cs](LocalTools.cs), [Workspace.cs](Workspace.cs) | Comandos locais, busca, janelas e abas. |
+| [WindowEvents.cs](WindowEvents.cs), [Intent.cs](Intent.cs) | Eventos e escolha da primeira observação. |
+| [Documents.cs](Documents.cs), [Vision.cs](Vision.cs) | Documentos, área de transferência, Office e OCR. |
+| [Routines.cs](Routines.cs), [LocalMcp.cs](LocalMcp.cs) | Rotinas com comandos permitidos e consulta local opcional. |
 | [Decision.cs](Decision.cs) | Ferramentas permitidas por pedido e validação da escolha. |
 | [Downloads.cs](Downloads.cs) | Prévia, classificação e movimentação sem sobrescrever. |
 | [Sales.cs](Sales.cs) | Integração com Excel, agrupamento e gráficos. |
@@ -74,7 +86,7 @@ A cada consulta visual, o Brisa pode enviar nomes de até 64 controles. Durante 
 
 ## Empacotar e publicar
 
-Para conferir o pacote local, execute `.\build.ps1 -Version 1.1.0` no PowerShell. Substitua o número pela versão desejada. O script verifica a versão gravada no EXE e gera o executável avulso, o ZIP e `SHA256SUMS.txt` em `dist\1.1.0\`. O ZIP inclui o EXE, README, guia de uso e licença.
+Para conferir o pacote local, execute `.\build.ps1 -Version 2.0.0` no PowerShell. Substitua o número pela versão desejada. O script verifica a versão gravada no EXE e gera o executável avulso, o ZIP e `SHA256SUMS.txt` em `dist\2.0.0\`. O ZIP inclui o EXE, README, guia de uso e licença.
 
 O [workflow Windows x64](.github/workflows/windows.yml) compila, testa e verifica hashes e a igualdade dos dois executáveis. Pushes em `main`, pull requests para essa branch e execuções manuais sem tag geram artefatos de teste por 14 dias. Builds sem tag usam `0.0.0`. As prévias da interface em `dist/0.0.0` usam estados simulados da conta.
 

@@ -88,6 +88,53 @@ Use uma tabela simples, cabeçalhos na primeira linha da área usada, nomes em t
 
 Abra uma página de teste com um campo vazio identificado como Nome. Diga **“Preencha o campo Nome com Ana”**. O Codex pode escolher controles de acessibilidade, conferir o retorno e pedir outro lote ou uma imagem. A disponibilidade depende do navegador e da página. Não há acesso direto ao banco de dados do sistema. Revise antes de enviar qualquer formulário.
 
+## Novos comandos
+
+### Navegador e janelas
+
+1. Abra a [página de pedidos fictícios](https://mignoni.github.io/brisa/teste.html) em uma janela comum do Edge e mantenha essa página na frente. Use o navegador que já está aberto, sem instalar extensão ou ativar depuração.
+2. Diga **“Preencha o campo Nome com Ana”**. Confira o valor e diga **“Clique em Consultar”**. Devem aparecer os pedidos 101 e 103.
+3. Pergunte **“Qual é o total dos pedidos visíveis?”**. Compare com R$ 180,00. O Brisa pode usar uma imagem se o navegador não expuser a tabela. A leitura de texto ou de células pode ser parcial.
+4. Diga **“Clique em Limpar”** para recomeçar. Pressione **F9** para interromper.
+
+| Diga | Resultado e limites |
+| --- | --- |
+| “Liste as abas” | Mostra até 12 títulos que o navegador expõe ao Windows. |
+| “Ative a aba Pedidos” | Requer um título visível, exato e único. Não troca de aba se houver ambiguidade. |
+| “Liste as janelas” ou “Ative a janela Calculadora” | Consulta títulos no modo Monitor. A troca exige correspondência única e depende das regras de foco do Windows. |
+| “Janela à esquerda”, “Janela à direita” ou “Restaure a janela” | Solicita o posicionamento da janela em primeiro plano. |
+| “Procure nos arquivos contrato” | Abre a busca do Windows. O índice e as pastas incluídas determinam os resultados. |
+| “Leia a tela localmente” | Reconhece texto na área de captura escolhida com o OCR do Windows. |
+| “Leia a janela localmente” | Limita o OCR à janela ativa. |
+| “Localize a palavra Total” | Indica uma palavra única na imagem por três segundos, sem clicar. |
+
+O suporte aos controles varia por site e navegador. Listas virtuais, telas de acesso remoto e páginas desenhadas em canvas podem não expor itens. O OCR local depende dos idiomas e recursos de reconhecimento instalados. Se indisponível, esses comandos locais param sem enviar a imagem ao modelo.
+
+### Arquivos, área de transferência e Office
+
+- **“Leia o arquivo copiado”**. Selecione um arquivo no Explorador e pressione Ctrl+C. Use um arquivo local de até 16 MB. O Brisa mostra até 1.800 caracteres de TXT em UTF-8, corpo do DOCX, primeira planilha física do XLSX, primeiro slide do PPTX ou primeira página do PDF via OCR. A leitura é uma prévia simples, sem recálculo, formatação ou interpretação de fórmulas. Pode incluir dados ocultos da planilha.
+- **“Leia a área de transferência”** ou **“Leia a imagem copiada”**. Exibe texto ou reconhece texto da imagem. Use somente conteúdo não sensível. As leituras locais e as listas de janelas e abas ficam por escrito em Respostas, mesmo com a narração ligada. A fala que solicita a ação continua usando o Codex.
+- **“Crie um documento com o texto Resumo da reunião”**. Também aceita “uma apresentação”, “uma planilha”, “um e-mail” ou “um compromisso”. Requer o aplicativo Office correspondente instalado, com automação clássica disponível. Produz um rascunho, uma capa, uma célula, o corpo da mensagem ou o assunto do compromisso. Revise, complete e salve manualmente. O comando não envia mensagens nem convites.
+- **“Desfaça a organização de Downloads”**. Tenta restaurar os arquivos movidos na última organização enquanto o processo continuar aberto. Ignora conflitos e alterações detectadas por data ou tamanho. Pastas criadas permanecem. Fechar o Brisa ou iniciar outra organização descarta o histórico anterior. Não é uma reversão geral dos cliques do assistente.
+
+### Salvar uma rotina ou um lembrete
+
+Diga **“Salve a rotina trabalho com abra o bloco de notas e depois maximize a janela”** no modo Monitor. Depois use “Mostre a rotina trabalho”, “Execute a rotina trabalho”, “Liste as rotinas” ou “Esqueça a rotina trabalho”. Salvar novamente com o mesmo nome substitui a rotina.
+
+O Brisa aceita até 20 rotinas de 6 passos. Separe os passos por “e depois”. Use os comandos exatos “abra a calculadora”, “abra o bloco de notas”, “abra o paint”, “abra o explorador de arquivos”, “maximize a janela”, “restaure a janela”, “janela à esquerda”, “janela à direita”, “abra uma nova aba”, “vá para o início” e “vá para o fim”. Os nomes e comandos ficam em `%LOCALAPPDATA%\Brisa\rotinas.json`. Não use nomes privados. Não há gravação automática das suas ações. Se a janela esperada não estiver ativa, confira o foco e repita o pedido.
+
+Para um lembrete visual, diga **“Lembre-me em 15 minutos de revisar os pedidos”** ou **“Lembre-me a cada 30 minutos de descansar”**. Só o último lembrete fica ativo enquanto o Brisa estiver aberto. Ele pode atrasar durante uma tarefa. Diga **“Cancelar lembrete”** para removê-lo. F9 interrompe as ações e a chamada, mas não apaga o lembrete.
+
+### Integração local opcional (MCP)
+
+Por padrão, o Brisa não se conecta a servidores MCP. Para consultar um servidor local que você já conhece e controla, crie `%LOCALAPPDATA%\Brisa\mcp.json` com a porta e o nome exato de uma ferramenta. Exemplo para um servidor seu que ofereça a ferramenta status:
+
+```json
+{"Port":8099,"Tool":"status"}
+```
+
+Diga **“Consulte a integração local”**. O cliente conecta a `http://127.0.0.1:8099/mcp` no exemplo, sem credenciais ou redirecionamentos. Exige MCP 2025-06-18 sobre HTTP com retorno JSON, uma ferramenta marcada como leitura e sem parâmetros obrigatórios. O Brisa chama a ferramenta sem argumentos e mostra o texto localmente. A declaração de leitura é fornecida pelo servidor, não garante o comportamento dele. Verifique o serviço antes de configurar. Remova o arquivo para desativar.
+
 ## Barra e voz
 
 | Controle | Como usar |
@@ -99,7 +146,7 @@ Abra uma página de teste com um campo vazio identificado como Nome. Diga **“P
 | **Nova conversa** | Limpa as respostas e o contexto de tarefas no Brisa quando ele está livre. |
 | **×** | Fecha o programa. |
 
-Arraste o nome ou o texto da barra para movê-la. Após uma tarefa, passe o ponteiro sobre o nome para consultar o tempo de resposta e quantas ações e consultas foram realizadas.
+Arraste o nome ou o texto da barra para movê-la. Após uma tarefa, passe o ponteiro sobre o nome para consultar o tempo de resposta e quantas ações, consultas de planejamento e imagens foram usadas. O intervalo médio é exibido quando a execução tem várias etapas medidas.
 
 ### Conversar em particular
 
@@ -169,8 +216,8 @@ Se o resultado for `Logged in using ChatGPT`, reabra o Brisa. Se precisar entrar
 O Brisa é distribuído sem assinatura digital. Se o SmartScreen exibir um aviso, confira a origem antes de executar. Na mesma versão do GitHub, baixe `SHA256SUMS.txt`. No PowerShell, dentro da pasta do download, execute o comando correspondente ao seu arquivo. Ajuste a versão no nome se necessário.
 
 ```powershell
-Get-FileHash .\Brisa-1.1.0-win-x64.exe -Algorithm SHA256
-Get-FileHash .\Brisa-1.1.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Brisa-2.0.0-win-x64.exe -Algorithm SHA256
+Get-FileHash .\Brisa-2.0.0-win-x64.zip -Algorithm SHA256
 ```
 
 Compare o valor de **Hash** com a linha do mesmo arquivo no texto baixado. Se houver diferença, não abra o arquivo. O hash confere a integridade do download, mas não comprova a identidade do fornecedor. Mantenha as proteções do Windows ativadas.
@@ -178,7 +225,7 @@ Compare o valor de **Hash** com a linha do mesmo arquivo no texto baixado. Se ho
 ## Privacidade e limites
 
 - **Áudio.** Enquanto estiver ouvindo, o Brisa transmite o som do microfone ao serviço de voz do Codex, inclusive sons próximos. O Brisa não grava arquivos de áudio. Mesmo atalhos locais dependem da transcrição da fala.
-- **Ferramentas.** O planejador pode receber o pedido e contagens de Downloads, cabeçalhos da tabela ou nomes dos controles acessíveis. A classificação dos arquivos e a soma das linhas são locais. Se **Falar respostas** estiver ativo, o texto para narração pode incluir nomes e totais do ranking. A captura de janela limita imagens, não essas ferramentas.
+- **Ferramentas.** O planejador pode receber o pedido e contagens de Downloads, cabeçalhos da tabela ou nomes dos controles acessíveis. Pedidos de leitura podem compartilhar com o Codex trechos de texto, células e seleções da janela ativa. A classificação dos arquivos e a soma das linhas são locais. Se **Falar respostas** estiver ativo, o texto para narração pode incluir nomes e totais do ranking. A captura de janela limita imagens, não essas ferramentas.
 - **Tela.** Uma consulta visual pode enviar a área escolhida, o pedido, os passos anteriores, textos digitados pelo assistente e nomes de controles visíveis. As amostras intermediárias de detecção de mudanças ficam na memória local. A análise de acessibilidade pode começar durante sua fala.
 - **Dados temporários.** No modo de compatibilidade, o Brisa usa arquivos temporários para a imagem, o formato da resposta e o resultado. Tenta apagá-los ao terminar. Uma queda pode deixar arquivos em `%TEMP%`. Aplicam-se as políticas da conta e os registros do Codex.
 - **Segurança.** O modelo pode interpretar mal a interface ou seguir instruções maliciosas na tela. Evite senhas, pagamentos, exclusões, publicação de mensagens e tarefas administrativas. O modo de janela limita imagens e não isola a execução do restante do computador.
