@@ -35,10 +35,21 @@ Esses testes não validam o login real, a permissão de voz da conta, o microfon
 5. **Execução.** O Brisa verifica foco, identidade e posição dos controles antes de agir. Pode preencher campos vazios, focar, selecionar, marcar, expandir ou acionar controles. Se um alvo ficar indisponível, descarta a fila e pode refazer o plano até duas vezes.
 6. **Captura.** Windows Graphics Capture e Direct3D 11 ajustam a imagem até 1600 pixels no lado maior. A CPU codifica o JPEG. A captura de monitor pode recorrer a GDI. Falhas de captura isolada interrompem a tarefa sem ampliar a área enviada.
 
+### Decisão por ferramentas
+
+A sessão autenticada do Codex recebe um esquema de `brisa_plan` específico para a tarefa. A fala atual delimita as ferramentas disponíveis. O modelo propõe a operação e seus parâmetros. O executor em C# verifica a proposta antes de agir. O Codex não recebe permissão de shell ou acesso direto de escrita.
+
+- Downloads e Excel usam entradas de texto sem JPEG. Somente a confirmação local consome a prévia de Downloads. Se a sessão persistente estiver indisponível, essas ferramentas param sem recorrer a cliques.
+- Na interface, o modelo pode usar até quatro controles por lote. O próximo turno recebe o histórico e novos IDs. Uma solicitação de visão, o modo de compatibilidade ou um controle indisponível permite seguir pelo caminho visual. As amostras locais para detectar mudança de tela continuam ativas.
+- `Tests.exe` usa um servidor Codex simulado e arquivos temporários para verificar o esquema permitido, a ausência de imagem, conflitos de arquivos, cancelamento e soma por grupo. `--auto` cobre a seleção de um campo pelo modelo simulado e a conclusão após o preenchimento. O Excel real e a conta do usuário exigem teste manual. Veja [o roteiro](LEIA-ME.md#ferramentas-do-codex).
+
 ## Arquivos principais
 
 | Arquivo | Responsabilidade |
 | --- | --- |
+| [Decision.cs](Decision.cs) | Ferramentas permitidas por pedido e validação da escolha. |
+| [Downloads.cs](Downloads.cs) | Prévia, classificação e movimentação sem sobrescrever. |
+| [Sales.cs](Sales.cs) | Integração com Excel, agrupamento e gráficos. |
 | [Planner.cs](Planner.cs) | Sessão de planejamento, propostas estruturadas e compatibilidade. |
 | [ControlsMap.cs](ControlsMap.cs) | Controle e verificação de elementos do Windows. |
 | [Capture.cs](Capture.cs) | Captura de janela e monitor com Direct3D. |
@@ -63,7 +74,7 @@ A cada consulta visual, o Brisa pode enviar nomes de até 64 controles. Durante 
 
 ## Empacotar e publicar
 
-Para conferir o pacote local, execute `.\build.ps1 -Version 1.0.5` no PowerShell. Substitua o número pela versão desejada. O script verifica a versão gravada no EXE e gera o executável avulso, o ZIP e `SHA256SUMS.txt` em `dist\1.0.5\`. O ZIP inclui o EXE, README, guia de uso e licença.
+Para conferir o pacote local, execute `.\build.ps1 -Version 1.1.0` no PowerShell. Substitua o número pela versão desejada. O script verifica a versão gravada no EXE e gera o executável avulso, o ZIP e `SHA256SUMS.txt` em `dist\1.1.0\`. O ZIP inclui o EXE, README, guia de uso e licença.
 
 O [workflow Windows x64](.github/workflows/windows.yml) compila, testa e verifica hashes e a igualdade dos dois executáveis. Pushes em `main`, pull requests para essa branch e execuções manuais sem tag geram artefatos de teste por 14 dias. Builds sem tag usam `0.0.0`. As prévias da interface em `dist/0.0.0` usam estados simulados da conta.
 

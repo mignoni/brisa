@@ -63,6 +63,31 @@ Passe o mouse sobre um ícone para ver sua função. O texto ao lado do logo ind
 
 O Brisa abre uma vez por sessão do Windows. Se perder a barra, abra o EXE novamente. A barra reaparece no monitor do ponteiro ou a janela de preferências volta à frente. Para atualizar, feche todas as barras pelo **×** e atualize seus atalhos para o EXE novo. Cópias anteriores à 1.0.4 ainda podem abrir várias barras se você executar o arquivo antigo.
 
+## Ferramentas do Codex
+
+Use o Codex atualizado com o login do ChatGPT. Para testar, deixe a voz contínua ligada e uma janela comum em primeiro plano. Não use dados sensíveis.
+
+### Organizar Downloads
+
+1. Diga **“Quantos arquivos há em Downloads por tipo?”** para consultar as categorias compatíveis.
+2. Diga **“Organize Downloads por tipo”**. Confira as contagens da prévia. Para prosseguir, diga **“Confirmar organização”** em até 60 segundos. Outro pedido, “Cancelar”, uma nova conversa ou F9 invalida a confirmação.
+3. Confira os arquivos na própria pasta Downloads. A organização move todos os arquivos compatíveis da prévia, sem escolher nomes ou filtros. Arquivos novos, alterados em tamanho ou data, bloqueados ou com conflito de nome são ignorados. A interrupção não desfaz movimentos concluídos.
+
+O Brisa usa somente o nível principal de Downloads em disco local fixo, até 5 mil arquivos examinados e 500 elegíveis para mover. Ignora links diretos, arquivos ocultos e do sistema. Cria subpastas **Documentos** (PDF, DOCX, TXT, XLSX, CSV, PPTX), **Imagens** (PNG, JPG, JPEG, WEBP, GIF), **Instaladores** (MSI, EXE) e **Compactados** (ZIP, 7Z, RAR) conforme necessário. Arquivos em uso, inclusive o próprio Brisa, podem permanecer no lugar.
+
+### Somar vendas e criar gráficos
+
+1. Abra [vendas.xlsx](https://mignoni.github.io/brisa/vendas.xlsx) no Excel para Windows e deixe a folha Vendas ativa. A integração experimental precisa do aplicativo instalado. Se o Excel bloquear o acesso, use uma tabela local de teste e mantenha as proteções do Office.
+2. Diga **“Na planilha, some a quantidade por produto e mostre os cinco maiores”**. Confira Café (27), Chá (21), Água (19), Suco (14) e Leite (9).
+3. Diga **“Na planilha, crie um gráfico de colunas dos cinco produtos mais vendidos por quantidade”**. O Brisa abre outra pasta de trabalho. Confira o gráfico e salve manualmente se quiser.
+4. Ainda na mesma conversa, com o novo gráfico ativo, diga **“Agora transforme em gráfico de pizza”**. O Brisa verifica se é o último gráfico que criou.
+
+Use uma tabela simples, cabeçalhos na primeira linha da área usada, nomes em texto e quantidades numéricas. Evite subtotais, filtros e linhas ocultas, pois entram na soma. O limite é de 10 mil linhas de dados, 2 a 32 colunas e até 20 grupos no resultado. Se houver dúvida, repita o pedido completo indicando as colunas. O Brisa não procura planilhas no disco.
+
+### Usar um sistema pelo navegador
+
+Abra uma página de teste com um campo vazio identificado como Nome. Diga **“Preencha o campo Nome com Ana”**. O Codex pode escolher controles de acessibilidade, conferir o retorno e pedir outro lote ou uma imagem. A disponibilidade depende do navegador e da página. Não há acesso direto ao banco de dados do sistema. Revise antes de enviar qualquer formulário.
+
 ## Barra e voz
 
 | Controle | Como usar |
@@ -144,8 +169,8 @@ Se o resultado for `Logged in using ChatGPT`, reabra o Brisa. Se precisar entrar
 O Brisa é distribuído sem assinatura digital. Se o SmartScreen exibir um aviso, confira a origem antes de executar. Na mesma versão do GitHub, baixe `SHA256SUMS.txt`. No PowerShell, dentro da pasta do download, execute o comando correspondente ao seu arquivo. Ajuste a versão no nome se necessário.
 
 ```powershell
-Get-FileHash .\Brisa-1.0.5-win-x64.exe -Algorithm SHA256
-Get-FileHash .\Brisa-1.0.5-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Brisa-1.1.0-win-x64.exe -Algorithm SHA256
+Get-FileHash .\Brisa-1.1.0-win-x64.zip -Algorithm SHA256
 ```
 
 Compare o valor de **Hash** com a linha do mesmo arquivo no texto baixado. Se houver diferença, não abra o arquivo. O hash confere a integridade do download, mas não comprova a identidade do fornecedor. Mantenha as proteções do Windows ativadas.
@@ -153,6 +178,7 @@ Compare o valor de **Hash** com a linha do mesmo arquivo no texto baixado. Se ho
 ## Privacidade e limites
 
 - **Áudio.** Enquanto estiver ouvindo, o Brisa transmite o som do microfone ao serviço de voz do Codex, inclusive sons próximos. O Brisa não grava arquivos de áudio. Mesmo atalhos locais dependem da transcrição da fala.
+- **Ferramentas.** O planejador pode receber o pedido e contagens de Downloads, cabeçalhos da tabela ou nomes dos controles acessíveis. A classificação dos arquivos e a soma das linhas são locais. Se **Falar respostas** estiver ativo, o texto para narração pode incluir nomes e totais do ranking. A captura de janela limita imagens, não essas ferramentas.
 - **Tela.** Uma consulta visual pode enviar a área escolhida, o pedido, os passos anteriores, textos digitados pelo assistente e nomes de controles visíveis. As amostras intermediárias de detecção de mudanças ficam na memória local. A análise de acessibilidade pode começar durante sua fala.
 - **Dados temporários.** No modo de compatibilidade, o Brisa usa arquivos temporários para a imagem, o formato da resposta e o resultado. Tenta apagá-los ao terminar. Uma queda pode deixar arquivos em `%TEMP%`. Aplicam-se as políticas da conta e os registros do Codex.
 - **Segurança.** O modelo pode interpretar mal a interface ou seguir instruções maliciosas na tela. Evite senhas, pagamentos, exclusões, publicação de mensagens e tarefas administrativas. O modo de janela limita imagens e não isola a execução do restante do computador.

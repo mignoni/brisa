@@ -73,3 +73,13 @@ em{display:block;font-size:1.25em}
 small{font-size:13px}
 }
 a svg.arrow{width:14px;stroke:currentColor;vertical-align:middle}
+#ferramentas{display:grid;grid-template-columns:1fr 1.15fr;gap:8%;align-items:center;border-bottom:1px solid #dce3eb}
+#ferramentas strong{color:#5031db}
+#ferramentas h2{text-align:left;margin:14px 0 22px}
+figure{margin:0;padding:clamp(20px,3vw,42px);border-radius:24px;background:linear-gradient(145deg,#f1eeff,#e2f8fa)}
+blockquote{margin:0;font-size:clamp(18px,1.6vw,23px);font-weight:600;line-height:1.35;letter-spacing:-.02em}
+.sales{display:flex;justify-content:space-around;align-items:end;margin:32px 0 16px;text-align:center;font-weight:600;font-size:14px}
+.sales i{display:block;background:#7061da;border-radius:6px 6px 0 0;width:clamp(26px,4vw,52px);height:calc(4px * var(--n));margin:4px auto}
+.sales div:first-child i{background:#0a9188}
+figcaption{text-align:center;color:#47556c;font-size:13px}
+@media(max-width:850px){#ferramentas{grid-template-columns:1fr;gap:32px}}

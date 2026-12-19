@@ -7,7 +7,7 @@
 
 O Brisa é um assistente de voz em português para Windows. Peça para abrir um aplicativo, localizar um botão ou explicar o que aparece na tela. Ele usa sua conta do ChatGPT pelo Codex, sem chave de API. É um projeto experimental independente da OpenAI.
 
-**[Baixar o EXE 1.0.5 para Windows x64](https://github.com/mignoni/brisa/releases/download/v1.0.5/Brisa-1.0.5-win-x64.exe)** · [ZIP com guias](https://github.com/mignoni/brisa/releases/download/v1.0.5/Brisa-1.0.5-win-x64.zip) · [Última versão](https://github.com/mignoni/brisa/releases/latest)
+**[Baixar o EXE 1.1.0 para Windows x64](https://github.com/mignoni/brisa/releases/download/v1.1.0/Brisa-1.1.0-win-x64.exe)** · [ZIP com guias](https://github.com/mignoni/brisa/releases/download/v1.1.0/Brisa-1.1.0-win-x64.zip) · [Última versão](https://github.com/mignoni/brisa/releases/latest)
 
 [Site do Brisa](https://mignoni.github.io/brisa/) · [Guia de uso](LEIA-ME.md) · [Problemas comuns](LEIA-ME.md#problemas-comuns) · [Privacidade](LEIA-ME.md#privacidade-e-limites) · [Desenvolvimento](https://github.com/mignoni/brisa/blob/main/CONTRIBUTING.md)
 
@@ -20,6 +20,18 @@ O Brisa é um assistente de voz em português para Windows. Peça para abrir um 
 3. **Escolha o que compartilhar.** Para limitar as imagens a uma janela, use **Abrir → Avançadas → Somente a janela ativa**. Minimize a janela do Brisa para voltar à barra.
 4. **Faça o primeiro pedido.** Deixe uma janela comum em primeiro plano, clique em **Iniciar** e aguarde **Ouvindo**. Diga **“Abra a calculadora”**. A Calculadora do Windows deve abrir. A resposta aparece na barra.
 5. **Encerre o teste.** Pressione **F9** ou clique em **Parar**. Para sair do aplicativo, clique em **×**.
+
+## Ferramentas do Codex no Brisa 1.1
+
+Você continua usando a conta do ChatGPT pelo Codex. O Brisa oferece ao modelo as ferramentas permitidas para o pedido e valida cada escolha no Windows. Experimente com dados fictícios.
+
+| Diga | O que acontece |
+| --- | --- |
+| “Organize Downloads por tipo.” | Veja as contagens antes de decidir. Só a frase **“Confirmar organização”** move os arquivos da prévia para subpastas. |
+| “Na planilha, crie um gráfico de colunas dos cinco produtos mais vendidos por quantidade.” | Abra a [planilha de teste](https://mignoni.github.io/brisa/vendas.xlsx) no Excel para Windows. O Brisa soma as quantidades e cria outro livro sem salvar. Café deve liderar com 27. |
+| “Preencha o campo Nome com Ana.” | Na janela ativa, o Brisa tenta usar os controles identificados pelo Windows antes de enviar uma imagem. |
+
+Veja [limites, dados compartilhados e comandos](LEIA-ME.md#ferramentas-do-codex). A integração com o Excel é experimental.
 
 ## Ícones da barra
 
