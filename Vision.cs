@@ -30,6 +30,16 @@ static class Vision {
         using var bitmap=await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied).AsTask(token);
         return await engine.RecognizeAsync(bitmap).AsTask(token);
     }
+    internal static async Task<System.Drawing.Point?> Locate(byte[] bytes,string word,System.Drawing.Rectangle area,CancellationToken token) {
+        using var stream=await Stream(bytes,token);
+        var result=await Recognize(stream,token);
+        var found=result.Lines.SelectMany(l=>l.Words).Where(w=>w.Text.Trim('.',',',':').Equals(word,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        if(found.Length!=1) return null;
+        var box=found[0].BoundingRect;
+        using var image=System.Drawing.Image.FromStream(new MemoryStream(bytes));
+        return new System.Drawing.Point(area.Left+(int)((box.X+box.Width/2)*area.Width/image.Width),
+            area.Top+(int)((box.Y+box.Height/2)*area.Height/image.Height));
+    }
     internal static async Task<string> Read(byte[] bytes,CancellationToken token,bool pdf=false) {
         try {
             using var stream=await Stream(bytes,token);

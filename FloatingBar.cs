@@ -51,9 +51,9 @@ sealed class FloatingBar : Form {
     readonly Label state=new Label(),body=new Label();
     readonly float scale;
     readonly ToolTip info=new ToolTip {AutoPopDelay=10000};
-    internal void Metrics(int actions,int requests,long first,long planning,long total,bool compat,string capture,int images,int uia) {
+    internal void Metrics(int actions,int requests,long first,long planning,long total,bool compat,string capture,int images,int uia,long gap) {
         if(IsDisposed) return;
-        info.SetToolTip(state,$"{actions} ações ({uia} por acessibilidade) · {requests} planos · {images} imagens · {capture} · {(compat?"compatibilidade":"sessão")}\nPrimeira ação {(first<0?"—":first+" ms")} · IA {planning} ms · total {total} ms");
+        info.SetToolTip(state,$"{actions} ações ({uia} por acessibilidade) · {requests} planos · {images} imagens · {capture} · {(compat?"compatibilidade":"sessão")}\nPrimeira ação {(first<0?"—":first+" ms")} · intervalo médio {(gap<0?"—":gap+" ms")} · IA {planning} ms · total {total} ms");
     }
     protected override void Dispose(bool disposing) {
         if(disposing) info.Dispose();

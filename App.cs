@@ -497,7 +497,7 @@ partial class Brisa : Form {
         string history="",last="";
         int repeats=0,requests=0,actions=0,replans=0,images=0,uia=0;
         var elapsed=Stopwatch.StartNew();
-        long first=-1,planning=0;
+        long first=-1,planning=0,lastAction=-1;
         bool compat=false,sentImage=false;
         advanced.Enabled=false;
         using var capture=new ScreenCapture{Single=WindowOnly};
@@ -626,7 +626,7 @@ partial class Brisa : Form {
                     }
                 }
                 bool reading=Decision.Reading(request);
-                bool tryControls=Decision.PreferControls(request) || reading || ControlsMap.Browser(window);
+                bool tryControls=Decision.PreferControls(request) || reading || ControlsMap.Browser(window) || Intent.ControlsFirst(request);
                 using var events=new WindowEvents(window);
                 byte[] image=null;
                 for(int i=1;i<=25;i++) {
@@ -721,7 +721,8 @@ partial class Brisa : Form {
                         uia++;
                     } else await Automatic.Execute(step,bounds,window,token);
                     actions++;
-                    if(first<0) first=elapsed.ElapsedMilliseconds;
+                    lastAction=elapsed.ElapsedMilliseconds;
+                    if(first<0) first=lastAction;
                     RestoreBar();
                     history+="\n"+System.Text.Json.JsonSerializer.Serialize(new {
                         step=System.Text.Json.Nodes.JsonNode.Parse(Brain.Json(step)),
@@ -742,7 +743,7 @@ partial class Brisa : Form {
             result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
         finally {
             if(!IsDisposed) advanced.Enabled=true;
-            bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat,requests==0?"local":sentImage?capture.Mode:"sem imagem",images,uia);
+            bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat,requests==0?"local":sentImage?capture.Mode:"sem imagem",images,uia,actions>1?(lastAction-first)/(actions-1):-1);
             session.Cancel();
             if(listening==null) Desktop.UnregisterHotKey(handle,2);
             session.Dispose(); session=null; busy=false;

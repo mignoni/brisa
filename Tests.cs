@@ -414,6 +414,22 @@ class Tests {
                 JsonSerializer.Serialize(new {id=body["id"],result}),System.Text.Encoding.UTF8,"application/json")};
         }
     }
+    static async Task TestOcr() {
+        using var bitmap=new System.Drawing.Bitmap(600,140);
+        using var graphics=System.Drawing.Graphics.FromImage(bitmap);
+        using var font=new System.Drawing.Font("Arial",56);
+        graphics.Clear(System.Drawing.Color.White);
+        graphics.DrawString("BRISA",font,System.Drawing.Brushes.Black,50,20);
+        using var buffer=new MemoryStream();
+        bitmap.Save(buffer,System.Drawing.Imaging.ImageFormat.Png);
+        var token=System.Threading.CancellationToken.None;
+        string text;
+        try { text=await Vision.Read(buffer.ToArray(),token); }
+        catch(InvalidDataException ex) { Console.WriteLine("OCR unavailable on test host: "+ex.Message); return; }
+        Assert(text.Contains("BRISA",StringComparison.OrdinalIgnoreCase));
+        Assert(await Vision.Locate(buffer.ToArray(),"BRISA",new System.Drawing.Rectangle(0,0,600,140),token)!=null);
+        Console.WriteLine("OCR verified: text and location");
+    }
     static async Task TestDecisions() {
         using var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30));
         var token=timeout.Token;
@@ -431,6 +447,8 @@ class Tests {
             Assert(!Decision.Confirm("Digite confirmar organização"));
             Assert(Decision.SalesRequest("Faça um gráfico da planilha de vendas"));
             Assert(Decision.PreferControls("Clique em detalhes"));
+            Assert(Intent.ControlsFirst("Navegue pelo menu de ajuda"));
+            Assert(!Intent.ControlsFirst("Qual a cor desta foto?"));
             Assert(Decision.Restyle("Agora transforme em gráfico de pizza"));
             Assert(!Decision.Restyle("Abra uma pizzaria"));
             var sales=new Sales(new object[,]{{"Produto","Qtd"},{"Exemplo privado",3d},{"B",4d},{"exemplo privado",2d}});
@@ -454,6 +472,8 @@ class Tests {
             var chart=await Choose("gráfico da planilha",new Decision(sales,true));
             Assert(chart.action=="columns" && chart.x==1 && chart.y==2);
             Assert((await Choose("clique em detalhes",new Decision("[]"))).action=="visual");
+            var empty=new ControlsMap(IntPtr.Zero,System.Drawing.Rectangle.Empty);
+            Assert((await Choose("Leia a tabela",new Decision("[]","",empty))).action=="visual");
             File.WriteAllText(P("modificado.zip"),"changed after preview");
             File.WriteAllText(P("novo.pdf"),"new");
             Assert(files.Move(token).Contains("Movidos 2 de 4"));
@@ -529,6 +549,12 @@ class Tests {
                     action="fill";
                     value="amostra";
                 }
+            }
+            if(task.Contains("Leia a tabela")) {
+                Assert(schema.Contains("brisa_read"));
+                Emit(new {id="read",method="item/tool/call",@params=new {threadId="test",tool="brisa_read",arguments=new {id=1}}});
+                var reply=JsonNode.Parse(input.ReadLine());
+                Assert((string)reply["id"]=="read" && (bool)reply["result"]["success"]==false);
             }
             var step=new {action,value,x,y=action=="columns"?2:0,message};
             Emit(new {id="tool",method="item/tool/call",@params=new {threadId="test",tool="brisa_plan",arguments=new {steps=new[]{new {step,safe=true}}}}});
@@ -676,6 +702,7 @@ class Tests {
         Assert(Voice.Setting("Desligue o computador") == Voice.Command.None);
         TestProtocol();
         TestDecisions().GetAwaiter().GetResult();
+        TestOcr().GetAwaiter().GetResult();
         TestDiscovery();
         Assert(Marshal.SizeOf(typeof(Desktop).GetNestedType("Input",System.Reflection.BindingFlags.NonPublic))==40);
         var step=new Step{action="type",message="Olá",value="ação",x=1000,y=1000};

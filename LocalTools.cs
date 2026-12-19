@@ -36,7 +36,8 @@ partial class Brisa {
             reminder.Start();
             return "Lembrete visual programado enquanto o Brisa estiver aberto.";
         }
-        if(words=="leia a tela localmente" || words=="leia a janela localmente") {
+        var locate=Regex.Match(words,@"^localize a palavra ([\p{L}\d]{1,40})$");
+        if(locate.Success || words=="leia a tela localmente" || words=="leia a janela localmente") {
             if(compact) bar.Opacity=0;
             try {
                 await Task.Delay(60,token);
@@ -44,6 +45,15 @@ partial class Brisa {
                 var rect=capture.Single?ScreenCapture.WindowRect(w):area;
                 Desktop.Check(w,rect,token);
                 var bytes=capture.Read(w,rect,token);
+                if(locate.Success) {
+                    var point=await Vision.Locate(bytes,locate.Groups[1].Value,rect,token);
+                    Desktop.Check(w,rect,token);
+                    if(point==null) return "Não achei uma ocorrência única.";
+                    using var hint=new Hint();
+                    hint.Present(rect,"BRISA","Texto localizado","F9   Fechar",point);
+                    await Task.Delay(3000,token);
+                    return "Indicação concluída.";
+                }
                 return Documents.Limit(await Vision.Read(bytes,token));
             } finally { RestoreBar(); }
         }

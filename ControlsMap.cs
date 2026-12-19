@@ -27,9 +27,9 @@ sealed class ControlsMap(IntPtr window, Rectangle bounds) {
     public string Table=>JsonSerializer.Serialize(targets.Select((t,i)=>new {id=i+1,kind=t.Kind.ProgrammaticName,name=t.Name,focused=t.Focused,patterns=t.Capabilities}));
     static readonly ControlType[] kinds=[ControlType.Edit,ControlType.Button,ControlType.CheckBox,ControlType.MenuItem,
         ControlType.ListItem,ControlType.TabItem,ControlType.RadioButton,ControlType.ComboBox,ControlType.Hyperlink,ControlType.TreeItem,
-        ControlType.Document,ControlType.Table,ControlType.DataGrid,ControlType.List,ControlType.DataItem];
+        ControlType.Document,ControlType.Table,ControlType.DataGrid,ControlType.List,ControlType.DataItem,ControlType.Slider,ControlType.ProgressBar];
     static readonly (AutomationProperty Prop,string Name)[] patterns=[
-        (AutomationElement.IsGridPatternAvailableProperty,"grid"),(AutomationElement.IsTablePatternAvailableProperty,"table"),
+        (AutomationElement.IsRangeValuePatternAvailableProperty,"range"),(AutomationElement.IsGridPatternAvailableProperty,"grid"),(AutomationElement.IsTablePatternAvailableProperty,"table"),
         (AutomationElement.IsTextPatternAvailableProperty,"text"),(AutomationElement.IsScrollPatternAvailableProperty,"scroll"),
         (AutomationElement.IsValuePatternAvailableProperty,"value"),(AutomationElement.IsTogglePatternAvailableProperty,"toggle"),
         (AutomationElement.IsSelectionItemPatternAvailableProperty,"select"),(AutomationElement.IsInvokePatternAvailableProperty,"invoke"),
@@ -91,10 +91,18 @@ sealed class ControlsMap(IntPtr window, Rectangle bounds) {
         Desktop.Check(window,bounds,token);
         Automatic.Guard(window);
         var c=node.Current;
+        var root=AutomationElement.FromHandle(window);
+        var parent=node;
+        for(int depth=0;depth<32 && parent!=null && !Automation.Compare(parent,root);depth++)
+            parent=TreeWalker.ControlViewWalker.GetParent(parent);
+        if(parent==null || !Automation.Compare(parent,root)) return null;
         if(c.IsPassword || c.IsOffscreen || !c.IsEnabled || c.ControlType==ControlType.Edit ||
            c.BoundingRectangle!=target.Box || c.Name!=target.Name || !node.GetRuntimeId().SequenceEqual(target.Runtime)) return null;
         string text="";
-        if(node.TryGetCurrentPattern(GridPattern.Pattern,out var gridObject)) {
+        if(node.TryGetCurrentPattern(RangeValuePattern.Pattern,out var rangeObject)) {
+            var range=((RangeValuePattern)rangeObject).Current;
+            text=JsonSerializer.Serialize(new {range.Minimum,range.Maximum,range.Value});
+        } else if(node.TryGetCurrentPattern(GridPattern.Pattern,out var gridObject)) {
             var grid=(GridPattern)gridObject;
             int rows=grid.Current.RowCount,cols=grid.Current.ColumnCount;
             var cells=new List<object>();

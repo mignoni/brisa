@@ -24,10 +24,10 @@ sealed class WindowEvents : IDisposable {
     public void Arm()=>source=new(TaskCreationOptions.RunContinuationsAsynchronously);
     public async Task Wait(CancellationToken token) {
         var current=source;
-        source=null;
         if(current==null) return;
         var timeout=Task.Delay(180,token);
         if(await Task.WhenAny(current.Task,timeout)==current.Task) await Task.Delay(25,token);
+        source=null;
         token.ThrowIfCancellationRequested();
     }
     public void Dispose() { if(hook!=IntPtr.Zero) UnhookWinEvent(hook); GC.KeepAlive(callback); }
