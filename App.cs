@@ -212,7 +212,7 @@ partial class Brisa : Form {
         result.Multiline=true; result.ReadOnly=true; result.ScrollBars=ScrollBars.Vertical;
         result.BorderStyle=BorderStyle.None; result.BackColor=BackColor;
         result.AccessibleName="Avisos";
-        Put(result,27,525,512,58,"O Brisa pode agir por você. O Codex recebe seu áudio e imagens da tela. Pressione F9 para parar.");
+        Put(result,27,525,512,58,"O Brisa pode agir por você. O Codex pode receber áudio, dados da tarefa e imagens da tela. Pressione F9 para parar.");
         result.ForeColor=Color.FromArgb(70,82,111);
         float scale;
         using(var g=CreateGraphics()) scale=g.DpiX/96f;
@@ -297,16 +297,17 @@ partial class Brisa : Form {
     void RestoreBar() {
         if(compact && !IsDisposed) bar.Opacity=1;
     }
+    string chartId;
     Downloads proposed;
     long expires;
     void StopAll() {
-        proposed=null;
+        proposed=null; chartId=null;
         turn++; queued=null;
         if(listening!=null) listening.Cancel();
         if(session!=null) session.Cancel();
     }
     void ClearConversation() {
-        proposed=null;
+        proposed=null; chartId=null;
         turn++; queued=null; previousRequest=conversation=lastReply="";
         replies.Clear(); result.Text="Pronto para outro pedido.";
         Notice(result.Text);
@@ -497,7 +498,7 @@ partial class Brisa : Form {
         int repeats=0,requests=0,actions=0,replans=0;
         var elapsed=Stopwatch.StartNew();
         long first=-1,planning=0;
-        bool compat=false;
+        bool compat=false,sentImage=false;
         advanced.Enabled=false;
         using var capture=new ScreenCapture{Single=WindowOnly};
         try {
@@ -537,7 +538,9 @@ partial class Brisa : Form {
                     return;
                 }
                 Decision decision=null;
-                if(Decision.FilesRequest(request)) {
+                if(chartId!=null && Decision.Restyle(request)) {
+                    decision=new Decision();
+                } else if(Decision.FilesRequest(request)) {
                     Notice("Conferindo Downloads…");
                     var files=await Task.Run(()=>new Downloads(token),token);
                     decision=new Decision(files,Decision.Match(request,@"\b(organiz\w*|separ\w*|agrup\w*|classifi\w*)\b"));
@@ -552,6 +555,7 @@ partial class Brisa : Form {
                     planning+=elapsed.ElapsedMilliseconds-started;
                     Desktop.Check(window,bounds,token);
                     string message=choice.message;
+                    if(choice.action=="ask") message+=" Repita o pedido completo com esse detalhe.";
                     if(choice.action is "inventory" or "organize") {
                         var files=decision.Files;
                         message=files.Summary;
@@ -563,7 +567,11 @@ partial class Brisa : Form {
                             }
                         } else if(choice.action=="organize" && !files.CanMove) message+=" Limite de 500 arquivos por vez.";
                     } else if(choice.action is "rank" or "columns" or "pie") {
-                        message=await decision.Sheet.Report(choice,token);
+                        string id="Brisa_"+Guid.NewGuid().ToString("N");
+                        message=await decision.Sheet.Report(choice,id,token);
+                        if(choice.action!="rank") chartId=id;
+                    } else if(choice.action is "to_pie" or "to_columns") {
+                        message=await Sales.Restyle(window,chartId,choice.action,token);
                     }
                     token.ThrowIfCancellationRequested();
                     first=elapsed.ElapsedMilliseconds;
@@ -604,28 +612,13 @@ partial class Brisa : Form {
                         return;
                     }
                 }
-                if(local==null && Decision.PreferControls(request) && !planner.Compat) {
-                    controls=await (prepared!=null && preparedWindow==window && Environment.TickCount64-preparedAt<1500?
-                        prepared:ControlsMap.Scan(window,bounds,token)).WaitAsync(token);
-                    prepared=null;
-                    if(controls.Has(1)) {
-                        Notice("Consultando controles…");
-                        var scope=new Decision(controls.Table);
-                        long started=elapsed.ElapsedMilliseconds;
-                        requests++;
-                        var plan=await Hybrid.Observe(window,bounds,t=>planner.Plan(task,"",null,null,t,scope),token);
-                        planning+=elapsed.ElapsedMilliseconds-started;
-                        Desktop.Check(window,bounds,token);
-                        if(plan[0].action!="visual" && plan.All(s=>!ControlsMap.Actions.Contains(s.action) || controls.Has(s.x)))
-                            foreach(var item in plan) pending.Enqueue(item);
-                    }
-                }
+                bool tryControls=Decision.PreferControls(request);
                 byte[] image=null;
                 for(int i=1;i<=25;i++) {
                     var step=pending.Count==0?local:pending.Dequeue();
                     if(step==null) {
-                        if(compact) bar.Opacity=0;
-                        await Task.Delay(50,token);
+                        if(compact && !tryControls) bar.Opacity=0;
+                        await Task.Delay(tryControls && actions>0?180:50,token);
                         window=Desktop.GetForegroundWindow();
                         if(capture.Single && window!=original)
                             throw new InvalidDataException("A janela ativa mudou. Peça de novo na janela desejada.");
@@ -635,19 +628,40 @@ partial class Brisa : Form {
                         var scan=prepared!=null && preparedWindow==window && Environment.TickCount64-preparedAt<1500?
                             prepared:ControlsMap.Scan(window,bounds,token);
                         prepared=null;
-                        image=await Hybrid.Settle(()=>capture.Read(window,bounds,token),image,token);
-                        RestoreBar();
-                        Desktop.Check(window,bounds,token);
-                        if(image==null) {
-                            await Answer("A tela não mudou. Parei para evitar repetir a ação.",token);
-                            return;
+                        Step[] plan=null;
+                        if(tryControls && !planner.Compat) {
+                            RestoreBar();
+                            controls=await scan.WaitAsync(token);
+                            if(controls.Has(1)) {
+                                Notice("Consultando controles…");
+                                var scope=new Decision(controls.Table,history);
+                                long started=elapsed.ElapsedMilliseconds;
+                                requests++;
+                                plan=await Hybrid.Observe(window,bounds,t=>planner.Plan(task,"",null,null,t,scope),token);
+                                planning+=elapsed.ElapsedMilliseconds-started;
+                                Desktop.Check(window,bounds,token);
+                                if(plan[0].action=="visual" || plan.Any(s=>ControlsMap.Actions.Contains(s.action) && !controls.Has(s.x)))
+                                    plan=null;
+                            }
                         }
-                        Notice("Analisando a tela…");
-                        controls=await scan.WaitAsync(token);
-                        requests++;
-                        long start=elapsed.ElapsedMilliseconds;
-                        var plan=await Hybrid.Observe(window,bounds,t=>planner.Plan(task,history,image,controls.Table,t),token);
-                        planning+=elapsed.ElapsedMilliseconds-start;
+                        if(plan==null) {
+                            tryControls=false;
+                            if(compact && bar.Opacity!=0) { bar.Opacity=0; await Task.Delay(50,token); }
+                            sentImage=true;
+                            image=await Hybrid.Settle(()=>capture.Read(window,bounds,token),image,token);
+                            RestoreBar();
+                            Desktop.Check(window,bounds,token);
+                            if(image==null) {
+                                await Answer("A tela não mudou. Parei para evitar repetir a ação.",token);
+                                return;
+                            }
+                            Notice("Analisando a tela…");
+                            controls=await scan.WaitAsync(token);
+                            requests++;
+                            long start=elapsed.ElapsedMilliseconds;
+                            plan=await Hybrid.Observe(window,bounds,t=>planner.Plan(task,history,image,controls.Table,t),token);
+                            planning+=elapsed.ElapsedMilliseconds-start;
+                        }
                         compat=planner.Compat;
                         foreach(var item in plan) pending.Enqueue(item);
                         step=pending.Dequeue();
@@ -667,7 +681,7 @@ partial class Brisa : Form {
                     }
                     string signature=step.action+"|"+step.x+"|"+step.y+"|"+step.value;
                     repeats=signature==last?repeats+1:0;
-                    if(repeats>=2 || (repeats>0 && (step.action=="open" || step.action=="note" || step.action=="type")))
+                    if(repeats>=2 || (repeats>0 && (step.action=="open" || step.action=="note" || step.action=="type" || ControlsMap.Actions.Contains(step.action))))
                         throw new InvalidDataException("Ação repetida. Confira a tela antes de continuar.");
                     last=signature;
                     Notice(step.message);
@@ -680,6 +694,7 @@ partial class Brisa : Form {
                     if(ControlsMap.Actions.Contains(step.action)) {
                         if(!await controls.Execute(step,token)) {
                             if(++replans>2) throw new InvalidDataException("O controle mudou. Confira a janela e tente novamente.");
+                            tryControls=false;
                             pending.Clear();
                             history+="\nControle indisponível. Reavalie a tela sem repetir o passo.";
                             image=null;
@@ -704,7 +719,7 @@ partial class Brisa : Form {
             result.Text="Sessão interrompida ("+ex.GetType().Name+"). Confira o Codex CLI e a janela ativa."; }
         finally {
             if(!IsDisposed) advanced.Enabled=true;
-            bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat,requests==0?"local":capture.Mode);
+            bar.Metrics(actions,requests,first,planning,elapsed.ElapsedMilliseconds,compat,requests==0?"local":sentImage?capture.Mode:"sem imagem");
             session.Cancel();
             if(listening==null) Desktop.UnregisterHotKey(handle,2);
             session.Dispose(); session=null; busy=false;

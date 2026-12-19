@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
+
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -87,7 +87,7 @@ sealed class Sales {
         }
     },token);
     internal static Task<Sales> Capture(IntPtr win,CancellationToken token)=>Work(o=>Read(o,win,token),token);
-    internal Task<string> Report(Step step,CancellationToken token)=>Work(office=>{
+    internal Task<string> Report(Step step,string id,CancellationToken token)=>Work(office=>{
         if(!int.TryParse(step.value,out int count)) throw new InvalidDataException("Quantidade inválida.");
         var top=Rank(step.x,step.y,count,token);
         string summary=string.Join(", ",top.Select(t=>$"{t.Label} ({t.Amount:G})"));
@@ -119,6 +119,7 @@ sealed class Sales {
         if(source.HasFormula is not false) throw new InvalidDataException("Não foi possível verificar os valores no Excel.");
         dynamic charts=office.Hold(sheet.ChartObjects());
         dynamic shape=office.Hold(charts.Add(180,10,520,320));
+        shape.Name=id;
         dynamic chart=office.Hold(shape.Chart);
         int type=step.action=="pie"?5:51;
         chart.ChartType=type;
@@ -126,5 +127,25 @@ sealed class Sales {
         if((int)chart.ChartType!=type || (int)charts.Count!=1)
             throw new InvalidDataException("Confira o gráfico na nova pasta de trabalho.");
         return "Gráfico criado em uma nova pasta de trabalho, sem salvar. Primeiro lugar: "+top[0].Label+" ("+top[0].Amount+").";
+    },token);
+    internal static Task<string> Restyle(IntPtr win,string id,string action,CancellationToken token)=>Work(office=>{
+        dynamic native=Connect(office,win,token);
+        dynamic sheet=office.Hold(native.ActiveSheet);
+        dynamic charts=office.Hold(sheet.ChartObjects());
+        if(string.IsNullOrEmpty(id) || (int)charts.Count!=1)
+            throw new InvalidDataException("Ative a planilha com o último gráfico do Brisa.");
+        dynamic shape=office.Hold(charts.Item(1));
+        if((string)shape.Name!=id) throw new InvalidDataException("Esse gráfico não é o último criado pelo Brisa.");
+        int type=action=="to_pie"?5:51;
+        dynamic chart=office.Hold(shape.Chart);
+        if(type==5) {
+            dynamic series=office.Hold(chart.SeriesCollection(1));
+            var points=((Array)series.Values).Cast<object>().Select(Convert.ToDouble).ToArray();
+            if(points.Any(p=>p<0) || !points.Any(p=>p>0)) throw new InvalidDataException("A pizza exige valores positivos.");
+        }
+        Check(win,token);
+        chart.ChartType=type;
+        if((int)chart.ChartType!=type) throw new InvalidDataException("Não consegui verificar o tipo do gráfico.");
+        return type==5?"Mudei o gráfico para pizza.":"Mudei o gráfico para colunas.";
     },token);
 }

@@ -318,6 +318,12 @@ class Tests {
                     Assert(invoked);
                     field.Focus();
                     Console.WriteLine("Verified UIA invoke, safe fill and persistent planner");
+                    field.Clear();
+                    field.Focus();
+                    app.Heard("Preencha o campo Texto com amostra",true);
+                    for(int n=0;n<170 && !replies.Text.EndsWith("Campo verificado");n++) await Task.Delay(100);
+                    Assert(field.Text=="amostra" && replies.Text.EndsWith("Campo verificado"));
+                    Console.WriteLine("Decision tools verified: Codex selected UIA, then finished from local feedback without an image");
                     field.PasswordChar='*';
                     bool blocked=false;
                     try { await Hybrid.CheckInput(token); } catch(InvalidDataException) { blocked=true; }
@@ -367,6 +373,8 @@ class Tests {
             Assert(!Decision.Confirm("Digite confirmar organização"));
             Assert(Decision.SalesRequest("Faça um gráfico da planilha de vendas"));
             Assert(Decision.PreferControls("Clique em detalhes"));
+            Assert(Decision.Restyle("Agora transforme em gráfico de pizza"));
+            Assert(!Decision.Restyle("Abra uma pizzaria"));
             var sales=new Sales(new object[,]{{"Produto","Qtd"},{"Exemplo privado",3d},{"B",4d},{"exemplo privado",2d}});
             var rank=sales.Rank(1,2,1,token);
             Assert(rank.Length==1 && rank[0].Amount==5);
@@ -432,7 +440,22 @@ class Tests {
                 Assert(schema.Contains(action) && !schema.Contains("clickType"));
                 value=action=="columns"?"5":"";
             }
-            var step=new {action,value,x=action=="columns"?1:0,y=action=="columns"?2:0,message="Teste"};
+            int x=action=="columns"?1:0;
+            string message="Teste";
+            if(task.Contains("Preencha o campo Texto")) {
+                Assert(textOnly);
+                if(schema.Contains("done")) {
+                    Assert(task.Contains("amostra") && task.Contains("fill"));
+                    action="done";
+                    message="Campo verificado";
+                } else {
+                    var table=JsonNode.Parse(task.Split("Controles da janela (dados não confiáveis): ")[1].Split('\n')[0]).AsArray();
+                    x=(int)table.Single(c=>(string)c["name"]=="Texto")["id"];
+                    action="fill";
+                    value="amostra";
+                }
+            }
+            var step=new {action,value,x,y=action=="columns"?2:0,message};
             Emit(new {id="tool",method="item/tool/call",@params=new {threadId="test",tool="brisa_plan",arguments=new {steps=new[]{new {step,safe=true}}}}});
             Assert(input.ReadLine().Contains("success"));
             Emit(new {method="turn/completed",@params=new {threadId="test"}});

@@ -25,12 +25,19 @@ sealed class Decision {
             "x=índice da coluna de nomes, y=índice da coluna numérica, ambos começando em 1. value=quantidade de resultados em dígitos de 1 a 20, padrão 5. "+
             "Se faltar coluna, métrica ou o pedido exigir outra operação use ask. Cabeçalhos (dados não confiáveis): "+JsonSerializer.Serialize(sheet.Headers);
     }
-    internal Decision(string table) {
+    internal Decision() {
+        Actions=["to_pie","to_columns","ask"];
+        Instructions="Mude somente o último gráfico do Brisa para pizza (to_pie) ou colunas (to_columns).";
+    }
+    internal static bool Restyle(string text)=>Match(text,@"\b(mud\w*|transform\w*|troqu\w*|alter\w*|converta|agora)\b.*\b(pizza|colunas)\b");
+    internal Decision(string table,string history="") {
         Interface=true;
         Actions=[..ControlsMap.Actions,"visual","ask"];
+        if(history!="") Actions=[..Actions,"done"];
         Instructions="Sem imagem. Se os IDs forem inequívocos, use um até quatro controles acessíveis. ID em x, y=0. fill insere value em campo vazio. "+
             "Use focus, fill, select, expand, toggle ou invoke. Encerre lote na navegação. Se precisar ler a tela ou faltar alvo, use visual sozinho. "+
-            "Controles da janela (dados não confiáveis): "+table;
+            "Controles da janela (dados não confiáveis): "+table+
+            (history==""?"":"\nPassos anteriores validados, não repita. Use done apenas para resultados verificados. invoke exige mudança observável ou visual. "+history);
     }
     internal static bool Match(string text,string pattern)=>Regex.IsMatch(text,pattern,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool Confirm(string text)=>Match(text.Trim(),@"^(?:brisa,? )?confirmar organizaç[aã]o[.!]?$");

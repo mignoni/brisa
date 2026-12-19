@@ -29,7 +29,7 @@ class Automatic {
         if(plan==null || plan.step==null) throw new InvalidDataException("Resposta automática incompleta.");
         Step s=plan.step;
         if(!plan.safe) return new Step {action="done",value="",message="Pausa de segurança. "+s.message};
-        if(decision!=null && Array.IndexOf(decision.Actions,s.action)>=0 && s.action is ("visual" or "inventory" or "organize" or "rank" or "columns" or "pie")) {
+        if(decision!=null && Array.IndexOf(decision.Actions,s.action)>=0 && s.action is ("visual" or "inventory" or "organize" or "rank" or "columns" or "pie" or "to_pie" or "to_columns")) {
             if(string.IsNullOrWhiteSpace(s.message) || s.message.Length>500 || s.value==null || s.value.Length>2)
                 throw new InvalidDataException("Argumentos da ferramenta inválidos.");
             return s;
