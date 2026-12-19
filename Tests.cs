@@ -350,15 +350,69 @@ class Tests {
         var s=new Step { action=value==""?"done":"type",message="Teste",value=value };
         File.WriteAllText("reply.json",Brain.Json(new Automatic { step=s,safe=true }));
     }
+    static async Task TestDecisions() {
+        using var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var token=timeout.Token;
+        var dir=Directory.CreateTempSubdirectory("BrisaFiles-");
+        try {
+            string P(string path)=>Path.Combine(dir.FullName,path);
+            Directory.CreateDirectory(P("Documentos"));
+            File.WriteAllText(P("Documentos/a.pdf"),"keep");
+            foreach(string name in new[]{"a.pdf","foto.PNG","pessoal.xlsx","outro.xyz","modificado.zip"})
+                File.WriteAllText(P(name),"original");
+            var files=new Downloads(token,dir.FullName);
+            Assert(files.Summary.Contains("Documentos (2)") && !files.Summary.Contains("pessoal"));
+            Assert(Decision.FilesRequest("Organize meus downloads por tipo."));
+            Assert(Decision.Confirm("Brisa, confirmar organização."));
+            Assert(!Decision.Confirm("Digite confirmar organização"));
+            Assert(Decision.SalesRequest("Faça um gráfico da planilha de vendas"));
+            Assert(Decision.PreferControls("Clique em detalhes"));
+            var sales=new Sales(new object[,]{{"Produto","Qtd"},{"Exemplo privado",3d},{"B",4d},{"exemplo privado",2d}});
+            var rank=sales.Rank(1,2,1,token);
+            Assert(rank.Length==1 && rank[0].Amount==5);
+            Reject(()=>sales.Rank(1,1,1,token));
+            Reject(()=>sales.Rank(1,2,21,token));
+            Reject(()=>sales.Rank(1,3,1,token));
+            Reject(()=>sales.Rank(2,1,1,token));
+            var readOnly=new Decision(files,false);
+            var args=JsonNode.Parse("""{"steps":[{"safe":true,"step":{"action":"organize","x":0,"y":0,"value":"","message":"Teste"}}]}""");
+            Reject(()=>Planner.Decode(args,readOnly));
+            Reject(()=>Planner.Decode(args));
+            Reject(()=>Planner.Decode(args,new Decision(sales,true)));
+            Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",System.Windows.Forms.Application.ExecutablePath);
+            using var planner=new Planner(new Codex());
+            async Task<Step> Choose(string task,Decision scope)=>
+                (await planner.Plan(task,"",null,null,token,scope)).Single();
+            Assert((await Choose("conte os downloads",readOnly)).action=="inventory");
+            Assert((await Choose("organize downloads",new Decision(files,true))).action=="organize");
+            var chart=await Choose("gráfico da planilha",new Decision(sales,true));
+            Assert(chart.action=="columns" && chart.x==1 && chart.y==2);
+            Assert((await Choose("clique em detalhes",new Decision("[]"))).action=="visual");
+            File.WriteAllText(P("modificado.zip"),"changed after preview");
+            File.WriteAllText(P("novo.pdf"),"new");
+            Assert(files.Move(token).Contains("Movidos 2 de 4"));
+            Assert(File.Exists(P("Imagens/foto.PNG")) && File.Exists(P("Documentos/pessoal.xlsx")));
+            Assert(File.ReadAllText(P("Documentos/a.pdf"))=="keep" && File.Exists(P("a.pdf")));
+            Assert(File.Exists(P("novo.pdf")) && File.Exists(P("modificado.zip")) && File.Exists(P("outro.xyz")));
+            timeout.Cancel();
+            try { files.Move(token); Assert(false); } catch(OperationCanceledException) {}
+            Console.WriteLine("Native tools verified: no image, restricted proposals, Downloads snapshot, Excel ranking and UIA fallback");
+        } finally {
+            Environment.SetEnvironmentVariable("BRISA_CODEX_EXE",null);
+            dir.Delete(true);
+        }
+    }
     static void PlannerFixture() {
         var input=new StreamReader(Console.OpenStandardInput(),System.Text.Encoding.UTF8);
         Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         void Emit(object obj)=>Console.WriteLine(JsonSerializer.Serialize(obj));
         int turns=0;
+        string schema="";
         while(input.ReadLine() is string line) {
             var msg=JsonNode.Parse(line);
             string method=(string)msg["method"];
             if(method==null || method=="initialized") continue;
+            if(method=="thread/start") schema=msg["params"]["dynamicTools"].ToJsonString();
             object result=method switch {
                 "account/read"=>new {account=new {type="chatgpt"}},
                 "mcpServerStatus/list"=>new {data=Array.Empty<string>()},
@@ -370,7 +424,15 @@ class Tests {
             string task=(string)msg["params"]["input"][0]["text"];
             string value=task.Contains("novo pedido")?(turns==0?"Novo":""):turns switch {0=>"Olá ",1=>"Brisa!",_=>""};
             turns++;
-            var step=new {action=value==""?"done":"type",value,x=0,y=0,message="Teste"};
+            string action=value==""?"done":"type";
+            bool textOnly=msg["params"]["input"].AsArray().Count==1;
+            if(textOnly) {
+                Assert(!task.Contains("privado") && !task.Contains("pessoal"));
+                action=schema.Contains("organize")?"organize":schema.Contains("inventory")?"inventory":schema.Contains("columns")?"columns":"visual";
+                Assert(schema.Contains(action) && !schema.Contains("clickType"));
+                value=action=="columns"?"5":"";
+            }
+            var step=new {action,value,x=action=="columns"?1:0,y=action=="columns"?2:0,message="Teste"};
             Emit(new {id="tool",method="item/tool/call",@params=new {threadId="test",tool="brisa_plan",arguments=new {steps=new[]{new {step,safe=true}}}}});
             Assert(input.ReadLine().Contains("success"));
             Emit(new {method="turn/completed",@params=new {threadId="test"}});
@@ -515,6 +577,7 @@ class Tests {
         Assert(Voice.Setting("Digite: pare de falar as respostas") == Voice.Command.None);
         Assert(Voice.Setting("Desligue o computador") == Voice.Command.None);
         TestProtocol();
+        TestDecisions().GetAwaiter().GetResult();
         TestDiscovery();
         Assert(Marshal.SizeOf(typeof(Desktop).GetNestedType("Input",System.Reflection.BindingFlags.NonPublic))==40);
         var step=new Step{action="type",message="Olá",value="ação",x=1000,y=1000};

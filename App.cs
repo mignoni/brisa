@@ -572,7 +572,6 @@ partial class Brisa : Form {
                     return;
                 }
                 Step local=null;
-                Step local=null;
                 if(independent) {
                     if(Desktop.Local(request,window,bounds,token)) {
                         first=elapsed.ElapsedMilliseconds;
